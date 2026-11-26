@@ -85,6 +85,9 @@ struct RootView: View {
         case .authenticated:
             if deviceUnlock.isEnabled && deviceUnlock.isLocked {
                 DeviceUnlockView()
+            } else if authenticationService.currentUser?.isComplete != true {
+                CompleteProfileView()
+                    .id(authenticationService.currentUser?.id)
             } else {
                 authenticatedContent
             }
@@ -121,6 +124,7 @@ struct RootView: View {
 
     private func loadHomesForAuthenticatedUser() async {
         guard authenticationService.authenticationState == .authenticated,
+              authenticationService.currentUser?.isComplete == true,
               let userID = authenticationService.currentUser?.id else {
             return
         }

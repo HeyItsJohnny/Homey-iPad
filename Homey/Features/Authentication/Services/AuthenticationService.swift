@@ -14,6 +14,7 @@ final class AuthenticationService: ObservableObject {
     @Published private(set) var currentUser: UserProfile?
     @Published private(set) var authenticationState: AuthenticationState = .loading
     @Published private(set) var isLoading = false
+    @Published private(set) var isSigningInWithGoogle = false
     @Published private(set) var isUploadingAvatar = false
     @Published var errorMessage: String?
 
@@ -49,6 +50,9 @@ final class AuthenticationService: ObservableObject {
 
     let verification = EmailVerificationService()
     private var authRevision: UInt64 = 0
+    private var appleAttempt: AppleSignInAttempt?
+    private var pendingAppleNames: (userID: UUID, names: [String: String])?
+    private var pendingGoogleNames: (userID: UUID, names: [String: String])?
     private var handlingVerification = false
     private var restoringSession = false
     private var queuedVerificationURL: URL?
@@ -185,6 +189,116 @@ final class AuthenticationService: ObservableObject {
 
     // MARK: - Authentication
 
+    // Native Apple authentication shares the existing session/profile pipeline.
+    func prepareAppleSignIn(_ request: ASAuthorizationAppleIDRequest) -> String? {
+        guard !isLoading, !isPasskeyOperationInProgress, !verification.isBusy,
+              authenticationState == .unauthenticated,
+              deviceUnlock.beginAccountAuthentication() else { return nil }
+        do {
+            let nonce = try AppleSignInSupport.nonce()
+            authRevision &+= 1
+            let id = UUID().uuidString
+            appleAttempt = AppleSignInAttempt(id: id, nonce: nonce, revision: authRevision)
+            isLoading = true
+            clearError()
+            request.requestedScopes = [.email, .fullName]
+            request.nonce = AppleSignInSupport.hash(nonce)
+            request.state = id
+            return id
+        } catch {
+            deviceUnlock.endAccountAuthentication()
+            errorMessage = "Couldn't start Sign in with Apple. Please try again."
+            return nil
+        }
+    }
+
+    func cancelAppleAuthorization(attemptID: String?) {
+        guard let attemptID, let attempt = appleAttempt, attempt.id == attemptID,
+              !attempt.isExchanging else { return }
+        appleAttempt = nil
+        authRevision &+= 1
+        deviceUnlock.endAccountAuthentication()
+        finishAuthenticationOperation()
+    }
+
+    func completeAppleSignIn(_ result: Result<ASAuthorization, Error>, attemptID: String?) async {
+        guard appleAttempt?.consume(id: attemptID, revision: authRevision) == true,
+              let attempt = appleAttempt else { return }
+        defer {
+            appleAttempt = nil
+            deviceUnlock.endAccountAuthentication()
+            finishAuthenticationOperation()
+        }
+        do {
+            let authorization = try result.get()
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  credential.state == attempt.id else { throw AppleSignInSupport.Failure.invalidResponse }
+            // Capture first-authorization names before any suspension. Never use
+            // credential.email or Apple's opaque user identifier as Homey identity.
+            let names = AppleSignInSupport.names(credential.fullName)
+            let token = try AppleSignInSupport.identityToken(credential.identityToken)
+            let candidate = try await client.auth.signInWithIdToken(
+                credentials: .init(provider: .apple, idToken: token, nonce: attempt.nonce))
+            guard attempt.revision == authRevision,
+                  client.auth.currentSession?.user.id == candidate.user.id else { return }
+            pendingAppleNames = (candidate.user.id, names)
+            verification.clear()
+            await applySession(candidate, revision: attempt.revision)
+        } catch {
+            guard attempt.revision == authRevision else { return }
+            if let auth = error as? AuthError,
+               [.identityAlreadyExists, .emailExists, .userAlreadyExists].contains(auth.errorCode) {
+                errorMessage = "Use your existing sign-in method for this account. Homey doesn't merge accounts or Homes automatically."
+            } else {
+                errorMessage = AppleSignInSupport.message(for: error)
+            }
+        }
+    }
+
+    func signInWithGoogle(presentationWindow: UIWindow?) async {
+        guard !isLoading, !isPasskeyOperationInProgress, !handlingVerification, !verification.isBusy,
+              authenticationState == .unauthenticated else { return }
+        guard let window = presentationWindow, window.windowScene?.activationState == .foregroundActive,
+              var presenter = window.rootViewController else {
+            errorMessage = "Return to this Homey window and try again."
+            return
+        }
+        while let presented = presenter.presentedViewController { presenter = presented }
+        guard deviceUnlock.beginAccountAuthentication() else { return }
+        authRevision &+= 1
+        let revision = authRevision
+        isLoading = true
+        isSigningInWithGoogle = true
+        clearError()
+        defer {
+            isSigningInWithGoogle = false
+            deviceUnlock.endAccountAuthentication()
+            finishAuthenticationOperation()
+        }
+        do {
+            let nonce = try AppleSignInSupport.nonce()
+            let google = try await NativeGoogleSignIn.signIn(presenting: presenter,
+                                                             nonceHash: AppleSignInSupport.hash(nonce))
+            try Task.checkCancellation()
+            guard revision == authRevision else { return }
+            let candidate = try await client.auth.signInWithIdToken(credentials: .init(
+                provider: .google, idToken: google.idToken, accessToken: google.accessToken, nonce: nonce))
+            guard revision == authRevision,
+                  client.auth.currentSession?.user.id == candidate.user.id else { return }
+            pendingGoogleNames = (candidate.user.id, google.names)
+            verification.clear()
+            await applySession(candidate, revision: revision)
+        } catch {
+            guard revision == authRevision else { return }
+            if let auth = error as? AuthError,
+               [.identityAlreadyExists, .emailExists, .userAlreadyExists].contains(auth.errorCode) {
+                errorMessage = "Use your existing sign-in method for this account. Homey doesn't merge accounts or Homes automatically."
+            } else {
+                errorMessage = NativeGoogleSignIn.message(for: error)
+            }
+        }
+    }
+
     func signIn(email: String, password: String) async {
         guard !isLoading, !isPasskeyOperationInProgress, !verification.isBusy else { return }
         guard validate(email: email, password: password) else {
@@ -294,6 +408,8 @@ final class AuthenticationService: ObservableObject {
     }
 
     func signOut(scope: SignOutScope = .global) async {
+        guard appleAttempt?.isExchanging != true, !isSigningInWithGoogle else { return }
+        cancelAppleAuthorization(attemptID: appleAttempt?.id)
         guard !isPasskeyOperationInProgress, !handlingVerification, !verification.isBusy else { return }
         authRevision &+= 1
         verification.clear()
@@ -772,6 +888,23 @@ final class AuthenticationService: ObservableObject {
     }
 
     private func initializeProfile(user: User, revision: UInt64) async throws -> UserProfile {
+        let appleNames: [String: String]
+        if let pending = pendingAppleNames, pending.userID == user.id {
+            appleNames = pending.names
+        } else {
+            appleNames = [:]
+        }
+        let isApple = user.identities?.contains { $0.provider == "apple" } == true
+            || pendingAppleNames?.userID == user.id
+        let metadata = user.userMetadata.compactMapValues { $0.stringValue }
+        let googleNames = pendingGoogleNames?.userID == user.id ? pendingGoogleNames?.names ?? [:] : [:]
+        let isGoogle = user.identities?.contains { $0.provider == "google" } == true
+            || pendingGoogleNames?.userID == user.id
+        let providerMetadata = isGoogle
+            ? GoogleSignInSupport.names(metadata: metadata, googleNames: googleNames) : metadata
+        let initialMetadata = providerMetadata.merging(appleNames) { saved, apple in
+            saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? apple : saved
+        }
         // Retry one transient failure. Conditional column updates preserve values
         // written concurrently by another client and never touch unrelated columns.
         for attempt in 0...1 {
@@ -783,10 +916,13 @@ final class AuthenticationService: ObservableObject {
                     guard revision == authRevision else { throw CancellationError() }
                     // Repair a missing trigger row only with the verified user's session.
                     // Ignore conflicts so a concurrent trigger/client insert is preserved.
+                    let first = initialMetadata["first_name"] ?? ""
+                    let last = initialMetadata["last_name"] ?? ""
+                    let display = initialMetadata["display_name"] ?? ""
                     let initialNames = NormalizedProfileInput(
-                        firstName: user.userMetadata["first_name"]?.stringValue ?? "",
-                        lastName: user.userMetadata["last_name"]?.stringValue ?? "",
-                        displayName: user.userMetadata["display_name"]?.stringValue ?? ""
+                        firstName: first, lastName: last,
+                        displayName: isApple ? ProfileNameFormatter.displayNameAfterNameChange(
+                            displayName: display, firstName: first, lastName: last) : display
                     )
                     try await client.from("profiles").upsert(
                         UpdateProfilePayload(id: user.id, firstName: initialNames.firstName,
@@ -799,8 +935,15 @@ final class AuthenticationService: ObservableObject {
                 existing["first_name"] = profile.firstName
                 existing["last_name"] = profile.lastName
                 existing["display_name"] = profile.displayName
-                let metadata = user.userMetadata.compactMapValues { $0.stringValue }
-                for repair in MissingProfileName.repairs(existing: existing, metadata: metadata) {
+                let repairs: [MissingProfileName]
+                if isGoogle {
+                    repairs = GoogleSignInSupport.profileRepairs(existing: existing, metadata: metadata, googleNames: googleNames)
+                } else if isApple {
+                    repairs = AppleSignInSupport.profileRepairs(existing: existing, metadata: metadata, appleNames: appleNames)
+                } else {
+                    repairs = MissingProfileName.repairs(existing: existing, metadata: metadata)
+                }
+                for repair in repairs {
                     guard revision == authRevision else { throw CancellationError() }
                     let query = try client.from("profiles").update([repair.column: repair.value])
                         .eq("id", value: user.id.uuidString)
@@ -812,6 +955,8 @@ final class AuthenticationService: ObservableObject {
                 }
                 profile = try await fetchProfile(userID: user.id, email: user.email ?? "")
                 guard profile.id == user.id else { throw ProfileInitializationFailure.missingProfile }
+                if pendingAppleNames?.userID == user.id { pendingAppleNames = nil }
+                if pendingGoogleNames?.userID == user.id { pendingGoogleNames = nil }
                 return profile
             } catch {
                 if attempt == 1 { throw error }
@@ -823,6 +968,8 @@ final class AuthenticationService: ObservableObject {
 
     private func clearSession(state: AuthenticationState, resetDeviceProtection: Bool = false) {
         if resetDeviceProtection {
+            pendingAppleNames = nil
+            pendingGoogleNames = nil
             deviceUnlock.reset()
         } else {
             deviceUnlock.sessionBecameUnavailable()

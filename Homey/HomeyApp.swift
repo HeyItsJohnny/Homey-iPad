@@ -45,7 +45,9 @@ struct HomeyApp: App {
                 .environmentObject(homeService)
                 .environmentObject(passwordRecovery)
                 .onOpenURL { url in
-                    if PasswordRecovery.isCallback(url) {
+                    if NativeGoogleSignIn.handle(url) {
+                        return
+                    } else if PasswordRecovery.isCallback(url) {
                         Task { await passwordRecovery.handle(url) }
                     } else if EmailVerification.isCallback(url) {
                         Task { await authenticationService.handleEmailVerification(url) }

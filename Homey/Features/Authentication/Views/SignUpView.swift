@@ -184,6 +184,10 @@ struct SignUpView: View {
 
             AuthenticationDividerWithText(text: "or")
 
+            AppleAuthenticationButton()
+
+            GoogleAuthenticationButton()
+
             Button("Back to Login", action: onBackToLogin)
                 .buttonStyle(AuthenticationSecondaryButtonStyle())
                 .disabled(authenticationService.isLoading)

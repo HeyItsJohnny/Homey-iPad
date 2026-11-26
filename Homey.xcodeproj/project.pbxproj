@@ -13,6 +13,7 @@
 		AF6359103012CA49001A0B87 /* Realtime in Frameworks */ = {isa = PBXBuildFile; productRef = AF63590F3012CA49001A0B87 /* Realtime */; };
 		AF6359123012CA49001A0B87 /* Storage in Frameworks */ = {isa = PBXBuildFile; productRef = AF6359113012CA49001A0B87 /* Storage */; };
 		AF6359143012CA49001A0B87 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = AF6359133012CA49001A0B87 /* Supabase */; };
+		C0D900013012CA4900000001 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = C0D900023012CA4900000001 /* GoogleSignIn */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +46,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0D900013012CA4900000001 /* GoogleSignIn in Frameworks */,
 				AF63590E3012CA49001A0B87 /* PostgREST in Frameworks */,
 				AF63590C3012CA49001A0B87 /* Functions in Frameworks */,
 				AF6359143012CA49001A0B87 /* Supabase in Frameworks */,
@@ -93,6 +95,7 @@
 			);
 			name = Homey;
 			packageProductDependencies = (
+				C0D900023012CA4900000001 /* GoogleSignIn */,
 				AF6359093012CA49001A0B87 /* Auth */,
 				AF63590B3012CA49001A0B87 /* Functions */,
 				AF63590D3012CA49001A0B87 /* PostgREST */,
@@ -129,6 +132,7 @@
 			mainGroup = AF6358EF301087EA001A0B87;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				C0D900033012CA4900000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				AF6359083012CA49001A0B87 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -291,10 +295,13 @@
 				CODE_SIGN_ENTITLEMENTS = Homey/Homey.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = JA38J3EZWJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				GOOGLE_IOS_CLIENT_ID = "368887067395-352mudlq3pk8c0booc000p6uf8bgh9e5.apps.googleusercontent.com";
+				GOOGLE_REVERSED_CLIENT_ID = "com.googleusercontent.apps.368887067395-352mudlq3pk8c0booc000p6uf8bgh9e5";
+				GOOGLE_WEB_CLIENT_ID = "368887067395-8o16s1hh7p4a0ke2d83n2auktpet59si.apps.googleusercontent.com";
 				INFOPLIST_FILE = Homey/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Homey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
@@ -340,10 +347,13 @@
 				CODE_SIGN_ENTITLEMENTS = Homey/Homey.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = JA38J3EZWJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				GOOGLE_IOS_CLIENT_ID = "368887067395-352mudlq3pk8c0booc000p6uf8bgh9e5.apps.googleusercontent.com";
+				GOOGLE_REVERSED_CLIENT_ID = "com.googleusercontent.apps.368887067395-352mudlq3pk8c0booc000p6uf8bgh9e5";
+				GOOGLE_WEB_CLIENT_ID = "368887067395-8o16s1hh7p4a0ke2d83n2auktpet59si.apps.googleusercontent.com";
 				INFOPLIST_FILE = Homey/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Homey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
@@ -415,6 +425,14 @@
 			traits = (
 			);
 		};
+		C0D900033012CA4900000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = exactVersion;
+				version = 10.1.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -447,6 +465,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AF6359083012CA49001A0B87 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
+		};
+		C0D900023012CA4900000001 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0D900033012CA4900000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

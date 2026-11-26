@@ -1,6 +1,12 @@
 import Foundation
 
 enum ProfileNameFormatter {
+    static func isComplete(firstName: String, lastName: String, displayName: String) -> Bool {
+        [firstName, lastName, displayName].allSatisfy {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
     static let requiredDisplayNameMessage = "Display Name is required."
 
     static func generatedDisplayName(firstName: String, lastName: String) -> String {

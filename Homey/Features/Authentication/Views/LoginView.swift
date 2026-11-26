@@ -153,6 +153,10 @@ struct LoginView: View {
 
             AuthenticationDividerWithText(text: "or")
 
+            AppleAuthenticationButton()
+
+            GoogleAuthenticationButton()
+
             Button(action: onCreateAccount) {
                 Text("Create Account")
             }

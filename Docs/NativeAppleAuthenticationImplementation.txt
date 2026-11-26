@@ -1,0 +1,267 @@
+Homey-iPad native Sign in with Apple — implementation and validation
+November 18, 2026
+
+IMPLEMENTATION
+
+Both the existing login and signup forms now include Apple's official
+SignInWithAppleButton (.continue). The buttons share AuthenticationService and
+SupabaseManager.shared.client. Existing Sky and Sand backgrounds, form cards,
+scrolling, compact/regular layouts, password fields, recovery and passkeys remain.
+The Apple button height scales with Dynamic Type.
+
+The iPhone AppleSignInSupport and AuthenticationService were read as behavioral
+references. No iPhone source, hosted settings, SQL or Edge Functions were changed.
+The pre-existing Homey.entitlements and Xcode user-interface-state changes were
+left in place. The account-bound DeviceUnlockService was not modified.
+
+NATIVE FLOW AND SECURITY
+
+1. Only an unauthenticated, idle service can start Apple authorization. The
+   existing deviceUnlock.beginAccountAuthentication boundary prevents overlap
+   with local authentication without changing the unlock preference.
+2. SecRandomCopyBytes generates 32 random bytes (256 bits), encoded as hex.
+   Apple's request receives the SHA-256 digest, email/full-name scopes and a
+   per-request state identifier. The original nonce stays in memory.
+3. Completion requires the active request ID, authentication revision and a
+   single unused callback. ASAuthorizationAppleIDCredential and matching returned
+   state are required. Missing/empty/non-UTF8 identity tokens are rejected.
+4. Available first/last names are captured before awaiting the network.
+5. Supabase signInWithIdToken(provider: .apple, idToken: ..., nonce: rawNonce)
+   validates the token. Local token parsing is not cryptographic verification;
+   Supabase must enforce Apple's signature, issuer, audience, expiry and nonce.
+6. The existing applySession pipeline fetches auth.user(jwt: accessToken) and
+   requires matching Supabase session/user IDs, a confirmed valid email, a
+   non-anonymous account and an unexpired session before profile loading.
+7. Profile loading is scoped by that authoritative Supabase UUID. Revision checks
+   reject obsolete asynchronous results. Existing auth-event suppression while
+   loading avoids intermediate routing during exchange.
+8. All application SDK sign-in/restore/refresh methods use the existing loading
+   guard. Sign-out is serialized until the Apple exchange/profile operation ends,
+   preventing a late SDK token exchange from reviving a signed-out/newer account.
+   Before exchange, view dismissal/sign-out invalidates the native attempt.
+9. Cancellation is silent. Apple, network and backend failures produce fixed,
+   user-facing messages; no credentials or raw backend errors are logged.
+
+NEW USERS AND PROFILE COMPLETION
+
+The backend profile trigger remains the primary row creator. A missing row uses
+an authenticated upsert on profiles.id with ignoreDuplicates, preserving a row
+created concurrently. Available Apple names supplement blank Auth metadata for
+that insert. Existing rows receive only missing first/last names and a generated
+blank display name. Conditional per-column writes compare the exact old value
+(or null), so concurrent edits and nonblank custom names are preserved.
+
+Apple-linked profiles with blank display names derive them from the effective
+first/last names, never stale display_name metadata. Email/password profile repair
+behavior is unchanged. Available Apple names survive a profile-loading retry in
+memory, keyed to the Supabase UUID. They are not persisted to local storage; if
+Apple authorization or exchange fails, or the app terminates before saving them,
+the user may need to enter names because Apple may not return them again.
+
+RootView now requires nonblank first name, last name and display name before
+loading Homes or invitations. CompleteProfileView allows all three to be edited
+through the existing updateCurrentUserProfile validation/save path. Clearing the
+display name keeps Continue disabled. Editing first/last names fills only a blank
+display name. This gate also covers incomplete legacy/email/password profiles.
+The device lock remains ahead of profile completion and protected content.
+
+RETURNING USERS, HOMES AND CROSS-DEVICE IDENTITY
+
+Returning Apple users load the existing profile and Home memberships through the
+same RootView/HomeService path as other authentication methods. Authentication
+does not create a Home or membership. Home onboarding appears only after the
+existing Home/invitation loading completes with no eligible Home/invitation.
+Existing home selection and account-change clearing remain in place.
+
+The Supabase UUID is the only Homey account identifier used for profiles/Homes.
+No matching-email merge, credential.email lookup, Apple user-ID mapping or
+membership transfer is performed. Private relay email is accepted when confirmed
+by Supabase. Existing invitation RPCs still enforce the signed-in account and
+verified recipient email; a relay address is not substituted for a different
+invited address. Manual invitation codes retain their existing checks.
+
+The iPhone and iPad retain independent local sessions. Same-account continuity
+requires Apple App ID grouping and Supabase's provider configuration to resolve
+the same Apple identity to the same Supabase UUID. This has not been tested live
+by this change. Local Keychain/UserDefaults sharing is not assumed or introduced.
+
+EXISTING ROUTING AND LOCAL SECURITY
+
+Password recovery retains priority in RootView and uses its isolated Auth client.
+Email verification callbacks queue while an Apple request is active and drain
+when it ends. Verification never grants Home access from Apple email claims.
+Profile initialization failure retains the existing retry/return-to-login route.
+Existing Home reload, invitation onboarding and session restoration are reused.
+
+Apple sign-in neither enables nor disables device unlock. It binds the verified
+account through the existing service and does not unlock an already locked app.
+Transient failures do not clear its persisted preference. Existing explicit
+sign-out and different-account reset semantics remain. Passkeys are not removed.
+
+FILES ADDED
+
+Homey/Features/Authentication/Models/AppleSignInSupport.swift
+Homey/Features/Authentication/Views/AppleAuthenticationButton.swift
+Homey/Features/Authentication/Views/CompleteProfileView.swift
+Tests/AppleSignInChecks.swift
+Tests/check-apple-sign-in-contracts.py
+Tests/run-apple-sign-in-checks.sh
+Docs/NativeAppleAuthenticationImplementation.txt
+
+FILES MODIFIED
+
+Homey/Features/Authentication/Services/AuthenticationService.swift
+Homey/Features/Authentication/Models/ProfileNameFormatter.swift
+Homey/Features/Authentication/Models/UserProfile.swift
+Homey/Features/Authentication/Views/LoginView.swift
+Homey/Features/Authentication/Views/SignUpView.swift
+Homey/Core/Routing/RootView.swift
+
+AUTOMATED VALIDATION
+
+zsh Tests/run-apple-sign-in-checks.sh
+  Passed 27 executable policy checks plus source wiring contracts: secure nonce
+  uniqueness/size, known SHA-256 vector, missing/empty/invalid token data,
+  first-authorization/missing names, initial profile values, existing/custom
+  profile preservation, blank display repair, completion requirements, confirmed
+  private relay email, account-ID mismatch, unverified account rejection,
+  stale request/revision and duplicate callback rejection, cancellation,
+  network failure and sanitized backend failure.
+
+zsh Tests/run-email-verification-checks.sh
+  Passed 66 checks and signup/session/profile/routing/security contracts.
+zsh Tests/run-password-recovery-checks.sh
+  Passed the existing recovery state/PKCE/expiration/error/cleanup suite.
+zsh Tests/run-account-passkey-checks.sh
+  Passed 25 mocked account-passkey checks and wiring contracts.
+zsh Tests/run-device-unlock-checks.sh
+  Passed 34 checks against the actual DeviceUnlockService with mocked biometric
+  boundaries, including a separate-process preference restoration check.
+  Initial sandboxed invocation failed because UserDefaults persistence was
+  inaccessible; rerunning with normal UserDefaults access passed.
+zsh Tests/run-display-name-checks.sh
+  Passed 39 checks and profile persistence/input wiring contracts.
+zsh Tests/run-household-invitation-checks.sh
+  Passed 105 mocked invitation/code-redemption checks and transport/security
+  contracts.
+git diff --check
+  Passed.
+
+These tests are local policy, mock and source-contract checks. They do not
+constitute live Apple authorization, live Supabase signup/login, database RLS,
+profile-trigger, invitation delivery or cross-device end-to-end tests. Source
+contracts check integration paths but do not replace exercising those paths with
+real accounts. Session restoration, Home restoration, email/password and routing
+coverage includes the existing contracts; no live accounts were used.
+
+SIMULATOR BUILD/SMOKE RESULTS
+
+Debug: BUILD SUCCEEDED, final source, generic iOS Simulator (arm64 and x86_64).
+Release: BUILD SUCCEEDED, final source, generic iOS Simulator (arm64 and x86_64).
+Commands used xcodebuild -project Homey.xcodeproj -scheme Homey,
+-configuration Debug / Release, -sdk iphonesimulator,
+-destination 'generic/platform=iOS Simulator', CODE_SIGNING_ALLOWED=NO.
+Derived data and logs are outside the repository under /tmp/homey-ipad-apple-*.
+
+The Debug app installed/launched on iPad Pro 11-inch (M5), iPadOS 26.5.
+Simulator accessibility and visual inspection confirmed the native Apple button
+on login and signup, alongside existing fields/actions, and landscape rotation.
+The long signup form puts the Apple button near the bottom; scrolling/touch,
+keyboard, accessibility sizes and narrow-window behavior still require device
+validation. An attempted native Apple authorization returned the fixed safe
+failure message and restored enabled login/Apple controls. No successful Apple
+authorization or token exchange was observed; no simulator Apple account or
+signed provisioning was configured by this task. This smoke check does not
+validate cancellation or backend sign-in.
+
+An initial install on iPadOS 26.4 was rejected because the project's existing
+minimum deployment target is 26.5; installation succeeded on 26.5. Initial
+sandboxed xcodebuild package/cache access failed; builds with normal Xcode cache
+and simulator-service access succeeded.
+
+The existing project settings require full screen and declare only landscape
+orientations for iPad. In portrait the simulator showed a letterboxed landscape
+app. Those settings were preserved; full portrait and Split View support are
+an existing app-wide limitation, not verified by this change. Compact SwiftUI
+layouts and the scaled Apple button are retained, but expanded orientation/
+multitasking support needs a separate app-wide compatibility review.
+
+Existing warnings include UIRequiresFullScreen deprecation, TripsView actor
+isolation warnings in Release and skipped AppIntents metadata extraction.
+No new Apple authentication compiler warnings were reported. Successful unsigned
+simulator compilation does not validate Apple provisioning or physical-device
+authentication.
+
+PHYSICAL IPAD / LIVE INTEGRATION CHECKLIST (NOT YET EXECUTED)
+
+[ ] Run the signed target on a physical iPad with Sign in with Apple entitlement.
+[ ] New Apple user: authorize with Share My Email, capture first/last names,
+    verify one Supabase user/profile, edit display name, complete missing details,
+    create one Home, sign out, sign back in and restore that Home.
+[ ] Repeat with Hide My Email; confirm Supabase email_confirmed_at, profile and
+    memberships. Don't assume credential.email is present on subsequent logins.
+[ ] Revoke Apple authorization for a designated disposable test account and test
+    first authorization/name delivery. Confirm no names required by the backend
+    are assumed to be present during the token exchange.
+[ ] Sign in to an existing Apple account with customized first/last/display names;
+    confirm all nonblank profile fields and existing memberships are unchanged.
+[ ] Account created with Home on iPhone: sign in with the same Apple Account on
+    iPad and verify identical Supabase user UUID, one profile, existing Home and
+    memberships, and no duplicate user/Home/membership rows.
+[ ] Multiple Homes: verify selection and restoration. No Homes: verify existing
+    Create/Join onboarding. Pending invitations: verify invitation onboarding.
+[ ] A relay account must not accept an invitation addressed to a different email;
+    valid verified-email invitations and manual codes must keep existing rules.
+[ ] Cancel Apple sheet: no error/session/profile/Home change. Retry works.
+[ ] Rapid taps and two windows: only one token exchange. Dismiss originating
+    window, then retry: old native completion must not affect the new request.
+[ ] Disconnect during authorization/exchange/profile load. Confirm safe errors,
+    retry behavior, no protected content and no cleared device-unlock preference.
+[ ] Test provider/account conflicts using controlled accounts. Confirm no manual
+    account merge or membership transfer and no sensitive error text.
+[ ] Unverified/missing-email/expired session: no Home or invitation access.
+[ ] Background/foreground/cold relaunch: server-validated restoration; password
+    recovery keeps routing priority; expired/revoked sessions remain protected.
+[ ] Enable device unlock, relaunch and restore Apple session: app stays locked.
+    Verify passcode/Face ID/Touch ID, persistence, sign-out and account switching.
+[ ] Confirm passkey login, setup/removal and email/password login/signup, email
+    verification and Forgot Password still work.
+[ ] Test portrait, landscape, Split View/narrow windows and accessibility text
+    sizes. Check both Apple buttons and profile-completion scrolling/keyboard.
+
+CONFIGURATION AND UNRESOLVED BACKEND ASSUMPTIONS
+
+The user reports iPad capability, grouped Apple App IDs and the Supabase Apple
+provider are already configured. No additional configuration was changed.
+Before device release, verify the signed provisioning profile includes Sign in
+with Apple, both bundle audiences are accepted by the existing Supabase provider,
+and the apps use the same Supabase project czddjigvnliclcjyxqoc.
+
+The installed public.handle_new_user() body, complete profiles constraints and
+hosted RLS are not available in this repository. Their compatibility cannot be
+asserted from client tests. The iPhone repository contains a REVIEW-ONLY proposal
+for profiles_display_name_required, not proof it is installed.
+
+Exact potential incompatibility: native signInWithIdToken cannot supply Apple's
+separately returned fullName as signup metadata before the backend inserts
+an auth.users row and fires its profile trigger. Apple can also return no name.
+If that trigger/table requires nonnull/nonblank first_name, last_name or
+display_name at account creation, token exchange may fail before any client
+profile repair can run. A missing profile with no name also needs the existing
+schema to permit an incomplete draft row so the completion UI can load. A strict
+constraint that blocks partial per-column repairs can likewise prevent recovery.
+Such failures are blocked safely and must be reviewed server-side separately;
+no hosted SQL/settings were inspected or modified automatically.
+
+Existing authenticated RLS must permit select/insert/update of the user's own
+profiles.id; a unique/primary key on id is required for conflict-safe insertion.
+Existing Home/invitation RPC authorization and verified-email matching remain
+backend requirements. Apple relay delivery configuration may need verification
+for emails sent by the existing backend. No delivery settings were changed.
+
+API REFERENCE
+
+Supabase Swift native ID-token exchange:
+https://supabase.com/docs/reference/swift/auth-signinwithidtoken
+Apple provider guide:
+https://supabase.com/docs/guides/auth/social-sign-in/auth-apple

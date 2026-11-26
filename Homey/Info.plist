@@ -10,7 +10,19 @@
 			<key>CFBundleURLSchemes</key>
 			<array><string>homeyipad</string></array>
 		</dict>
+		<dict>
+            <key>CFBundleURLName</key>
+            <string>com.homey.ipad.google-sign-in</string>
+            <key>CFBundleURLSchemes</key>
+            <array><string>$(GOOGLE_REVERSED_CLIENT_ID)</string></array>
+        </dict>
 	</array>
+    <key>GIDClientID</key>
+    <string>$(GOOGLE_IOS_CLIENT_ID)</string>
+    <key>GIDServerClientID</key>
+    <string>$(GOOGLE_WEB_CLIENT_ID)</string>
+    <key>UIAppFonts</key>
+    <array><string>GoogleSans.ttf</string></array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Homey uses Face ID to unlock this shared iPad. Device unlock does not identify a household member.</string>
 	<key>SUPABASE_PUBLISHABLE_KEY</key>

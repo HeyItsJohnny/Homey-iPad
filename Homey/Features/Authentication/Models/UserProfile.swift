@@ -27,6 +27,10 @@ struct UserProfile: Codable, Identifiable, Equatable {
         self.avatarURL = nil
     }
 
+    var isComplete: Bool {
+        ProfileNameFormatter.isComplete(firstName: firstName ?? "", lastName: lastName ?? "", displayName: displayName ?? "")
+    }
+
     var generatedDisplayName: String {
         ProfileNameFormatter.generatedDisplayName(firstName: firstName ?? "", lastName: lastName ?? "")
     }

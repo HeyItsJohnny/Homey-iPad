@@ -1,0 +1,164 @@
+Native Google authentication — Homey-iPad
+
+Implementation status
+Native Google sign-in and public OAuth configuration are complete. Both Debug
+and Release use the iPad and Web client IDs supplied by the user in this chat.
+Interactive Google authentication was not executed. The native flow, existing
+session pipeline and existing auth routing were preserved.
+
+Configured Homey target settings (Debug and Release)
+  Bundle ID: JohnnyLaroco.HomeyiPad
+  GOOGLE_IOS_CLIENT_ID:
+    368887067395-352mudlq3pk8c0booc000p6uf8bgh9e5.apps.googleusercontent.com
+  GOOGLE_WEB_CLIENT_ID:
+    368887067395-8o16s1hh7p4a0ke2d83n2auktpet59si.apps.googleusercontent.com
+  GOOGLE_REVERSED_CLIENT_ID:
+    com.googleusercontent.apps.368887067395-352mudlq3pk8c0booc000p6uf8bgh9e5
+The reversed scheme was derived from the supplied iPad ID. No iPhone client ID
+or client secret is used. The existing project build settings are used directly;
+no xcconfig file was introduced. The user identified the iOS client as the one
+registered to JohnnyLaroco.HomeyiPad; Google Cloud console ownership was not
+independently inspected.
+Info.plist maps these to GIDClientID, GIDServerClientID and a separate Google
+URL type. The server client ID is the requested backend ID-token audience.
+Supabase must allow that audience; the request states all three IDs are already
+registered. Validate this during interactive testing; no provider settings were
+read or changed. Never put an OAuth client secret in this app.
+
+The existing homeyipad URL scheme remains registered. Password recovery and
+email verification retain their exact validators and handlers. The existing
+Supabase authorized homeyipad://auth/callback URL must remain configured; this
+native flow uses Google's reversed-client-ID scheme instead. It does not add a
+general Supabase callback handler or replace the isolated PKCE recovery client.
+
+Files changed in this configuration update
+  Homey.xcodeproj/project.pbxproj — supplied public IDs for Debug/Release and
+    exact GoogleSignIn 10.1.0 requirement.
+  Homey.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved —
+    GoogleSignIn/AppAuth/GTMAppAuth pins.
+  Homey/Assets.xcassets/GoogleSignInLogo.imageset/google*.png — official SDK
+    10.1.0 gradient logo at each scale.
+  Tests/check-google-sign-in-contracts.py — expected Google SDK pin.
+  Docs/NativeGoogleAuthenticationImplementation.txt — current configuration
+    and validation record. Existing native auth/session/UI source was preserved.
+
+Full native implementation file inventory
+  Homey.xcodeproj/project.pbxproj — GoogleSignIn app product, exact 10.1.0 pin,
+    three public configuration build settings populated for Debug and Release.
+  Homey.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved —
+    Google SDK 10.1.0 plus required AppAuth 3.0.0 and GTMAppAuth 6.0.0 upgrades;
+    Supabase and every unrelated package pin are unchanged.
+  Homey/Info.plist — Google client keys, separate callback scheme, brand font.
+  Homey/HomeyApp.swift — scheme-filtered Google callback handler ahead of
+    existing recovery/verification dispatch.
+  Homey/Features/Authentication/Services/AuthenticationService.swift — Google
+    attempt, Supabase exchange and missing-profile-field integration.
+  Homey/Features/Authentication/Services/NativeGoogleSignIn.swift — official
+    SDK presentation, token extraction, cancellation and local Google cleanup.
+  Homey/Features/Authentication/Models/GoogleSignInSupport.swift — configuration
+    validation and missing-field profile policies.
+  Homey/Features/Authentication/Views/GoogleAuthenticationButton.swift — shared
+    Continue with Google button, initiating-window anchor, loading and disabled
+    states, scalable text, accessibility label and press feedback.
+  Homey/Features/Authentication/Views/LoginView.swift and SignUpView.swift —
+    Google button alongside the existing Apple and email/password controls.
+  Homey/Assets.xcassets/GoogleSignInLogo.imageset — unmodified official 10.1.0 SDK gradient Google logo.
+  Homey/Resources/GoogleSans.ttf, GoogleSans-OFL.txt, GoogleSignIn-LICENSE.txt —
+    Google brand font and redistribution notices.
+  Tests/GoogleSignInChecks.swift, check-google-sign-in-contracts.py,
+    run-google-sign-in-checks.sh — offline policy and source integration checks.
+
+Existing uncommitted Apple/profile/root/entitlement changes were preserved.
+This work does not modify Homey-iPhone, the database, SQL, Edge Functions, RLS,
+household authorization, or live records. No live test accounts were created.
+
+Session and security behavior
+AuthenticationService remains the app-owned ObservableObject. The attempt
+reserves its existing isLoading/revision and device-unlock ceremony guards
+before suspension. Repeated provider, password and passkey attempts are blocked;
+sign-out cannot race the Google ceremony/exchange. Auth SDK events cannot
+publish a second transition while the operation is active. A stale revision
+cannot apply the returned session.
+
+The official GoogleSignIn-iOS 10.1.0 SDK receives a cryptographically random
+nonce's SHA-256 hash. Supabase Swift 2.53.0 receives the ID token, Google access
+token and original nonce via signInWithIdToken(credentials:). Supabase validates
+the provider token and hash; nonce verification was not disabled. Access token
+is supplied for at_hash verification. No extra scopes, Calendar API access,
+token logging, client secrets, or local JWT-as-identity checks were added.
+
+Google's local cached user is cleared before and after each ceremony. The SDK
+still provides its supported interactive account UI; Homey does not silently
+restore a Google account or revoke Google's grants. Supabase remains the sole
+Homey session restoration source. Native SDK cancellation and task cancellation
+produce no error banner. Other errors use sanitized messages.
+
+The Supabase session enters existing applySession: server user validation,
+verified/nonanonymous/expiry checks, profile initialization and local account
+binding. Missing Google names can come from verified Supabase metadata or from
+the same Google result, bound to the returned Supabase user ID. Existing profile
+values win, repairs compare against previous empty/null column values, and full
+names are never split or inferred from email. Incomplete names reach the existing
+CompleteProfileView. RootView still owns household membership/invitation loading
+and home onboarding. There is no email lookup, manual identity linking/merging,
+or new household creation path. Supabase's server-side identity-linking rules
+determine account reuse; Apple private-relay and Google emails may be distinct.
+
+Existing restoreSession's broad session-read error behavior is unchanged; this
+feature does not claim to improve offline restoration. Existing profile failure
+retry and device-unlock gates remain in place.
+
+Validation
+Xcode 26.6 (17F113), scheme Homey, simulator iPad Pro 13-inch (M5), iOS 26.5,
+destination 922FD4C2-7552-41DA-B8FB-4F03AA619884. DerivedData and package checkouts
+were kept under /tmp. Code signing was disabled for the simulator build.
+  Dependency resolution: passed, GoogleSignIn 10.1.0, Supabase 2.53.0 unchanged.
+    SDK 10.1.0 requires iOS 15+ and Swift tools 6.0; Homey uses iOS 26.5 and
+    Xcode 26.6, and retains the existing signIn nonce API.
+  Debug simulator build: passed.
+  Release simulator build: passed.
+  Both target build configurations: exact supplied IDs and derived scheme verified.
+  Debug built Info.plist: both IDs and homeyipad/Google schemes verified.
+  Release built Info.plist: both IDs and homeyipad/Google schemes verified.
+  Initial implementation app install/launch and logged-out visual check: passed;
+    live Google auth was not run during this configuration update.
+  Google configuration/profile policy and source wiring checks: passed.
+  Apple policy checks: 27 passed, plus source wiring checks.
+  Email verification: 66 passed, plus source wiring checks.
+  Password recovery: passed.
+  Account passkey state/removal: 25 passed, plus source wiring checks.
+  Display-name policy: 39 passed, plus source wiring checks.
+  Device unlock: 34 passed, plus source wiring checks. Initial sandbox run
+    failed cross-process UserDefaults persistence; rerun with temporary-suite
+    access passed without source changes.
+  Project/plist syntax and git diff whitespace checks: passed.
+Existing warnings remain for UIRequiresFullScreen deprecation, two TripsView
+actor-isolated initializers, and skipped App Intents metadata extraction.
+
+Remaining interactive validation
+Use a signed build on an iPad and an explicitly authorized test account. Verify
+Google account selection, consent, cancel/retry, Supabase audience/nonce exchange,
+repeat taps and competing auth actions, existing-user home/role restoration,
+first-time profile completion/home onboarding, relaunch/device unlock, sign-out,
+and email/Apple sign-in regression. Do not disable nonce checks to address an
+integration error. Inspect only sanitized errors and confirm client IDs first.
+Registration screen, narrow windows, accessibility sizes, VoiceOver, background
+resume and actual Google callbacks still require interactive runtime coverage.
+Offline policy checks and a successful compile do not prove live authentication.
+
+Documentation evidence
+Context7 was used for GoogleSignIn-iOS and supabase-swift. Context7 did not have
+Supabase 2.53.0 and returned current/v3 APIs; signatures were verified instead
+against exact local revision 6dcceb2ee7670bfccf96876d5e8fa83230e568bc.
+Google 10.1.0 compatibility was checked with Context7/current docs and verified
+against the official tagged source at revision
+bfaebbc04a4d13ed7a89b0fc1fb8ad66b362cc1c, including its explicit nonce overload.
+  https://github.com/google/GoogleSignIn-iOS/tree/10.1.0
+  https://developers.google.com/identity/sign-in/ios/start-integrating
+  https://developers.google.com/identity/sign-in/ios/sign-in
+  https://developers.google.com/identity/branding-guidelines
+  https://supabase.com/docs/guides/auth/social-sign-in/auth-google
+  https://supabase.com/docs/guides/auth/auth-identity-linking
+  https://github.com/supabase/auth/blob/master/internal/api/token_oidc.go
+Google logo copied from the official SDK Resources/google*.png without edits.
+Google Sans downloaded from google/fonts/ofl/googlesans under its bundled OFL.
