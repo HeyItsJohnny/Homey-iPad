@@ -21,6 +21,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
     private var activeUserId: UUID?
     private var activeMembers: [HomeMemberDisplay] = []
     private var activeTimezone: String?
+    private var loadGeneration = UUID()
     private var notificationTask: Task<Void, Never>?
 
     init(
@@ -77,6 +78,9 @@ final class HomeCalendarAllViewModel: ObservableObject {
     }
 
     func reload() async {
+        loadGeneration = UUID()
+        let generation = loadGeneration
+        normalEvents.removeAll(where: \.isGoogleEvent)
         guard let activeHomeId else {
             plannedMeals = []
             choreItems = []
@@ -93,7 +97,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
 
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer { if loadGeneration == generation { isLoading = false } }
 
         do {
             let syncService = ChoreCalendarSyncService(choresRepository: choresRepository)
@@ -119,6 +123,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
             let (meals, occurrences, events) = try await (loadedMeals, loadedOccurrences, loadedEvents)
             let assignees = try await choresRepository.fetchOccurrenceAssignees(occurrenceIds: occurrences.map(\.id))
 
+            guard !Task.isCancelled, loadGeneration == generation, self.activeHomeId == activeHomeId else { return }
             plannedMeals = meals
             choreItems = Self.makeChoreItems(
                 occurrences: occurrences,
@@ -129,15 +134,18 @@ final class HomeCalendarAllViewModel: ObservableObject {
             normalEvents = Self.normalCalendarEvents(events, plannedMeals: meals, occurrences: occurrences)
 
             if let activeUserId {
-                pointBalance = try await choresRepository.fetchPointBalance(
+                let balance = try await choresRepository.fetchPointBalance(
                     homeId: activeHomeId,
                     userId: activeUserId,
                     currentRole: activeRole
                 )
+                guard !Task.isCancelled, loadGeneration == generation, self.activeHomeId == activeHomeId else { return }
+                pointBalance = balance
             } else {
                 pointBalance = 0
             }
         } catch {
+            guard !Task.isCancelled, loadGeneration == generation else { return }
             errorMessage = error.localizedDescription
         }
     }
@@ -319,7 +327,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
         let choreEventIds = Set(occurrences.compactMap(\.calendarEventId))
 
         return events.filter { event in
-            !mealEventIds.contains(event.eventId) && !choreEventIds.contains(event.eventId)
+            event.isGoogleEvent || (!mealEventIds.contains(event.eventId) && !choreEventIds.contains(event.eventId))
         }
     }
 

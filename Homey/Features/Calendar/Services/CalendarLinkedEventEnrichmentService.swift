@@ -17,6 +17,7 @@ final class CalendarLinkedEventEnrichmentService {
         for events: [CalendarEvent],
         homeId: UUID
     ) async -> [String: CalendarLinkedEventPresentation] {
+        let events = events.filter { !$0.isGoogleEvent }
         guard !events.isEmpty else {
             return [:]
         }

@@ -18,6 +18,7 @@ struct HomeSettingsView: View {
     @State private var weekStartsOn = WeekStartOption.sunday.rawValue
     @State private var originalValues: HomeSettingsValues?
     @State private var isShowingTimezonePicker = false
+    @State private var isShowingCalendarSettings = false
     @State private var successMessage: String?
     @State private var errorMessage: String?
     @State private var isShowingSaveError = false
@@ -106,6 +107,9 @@ struct HomeSettingsView: View {
         }
         .sheet(isPresented: $isShowingTimezonePicker) {
             TimeZonePickerView(selectedTimezone: $timezone)
+        }
+        .sheet(isPresented: $isShowingCalendarSettings) {
+            CalendarSettingsView()
         }
         .sheet(isPresented: $isShowingClearTripsConfirmation) {
             if let home = clearTripsHome {
@@ -344,6 +348,14 @@ struct HomeSettingsView: View {
                 }
 
                 DashboardWeekStartPicker(selection: $weekStartsOn)
+
+                DashboardSettingsNavigationRow(
+                    title: "Calendar",
+                    supportingText: "Explore calendar integrations and sharing. Coming soon.",
+                    systemImage: "calendar"
+                ) {
+                    isShowingCalendarSettings = true
+                }
 
                 DashboardSettingsNavigationRow(
                     title: "Calendar Categories",

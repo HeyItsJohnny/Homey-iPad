@@ -290,6 +290,7 @@ private struct HomeAllTodayPanel: View {
 }
 
 private struct HomeAllTimelineRow: View {
+    @State private var googleDetail: CalendarEvent?
     let item: HomeAllTimelineItem
     let onOpenMeal: (PlannedMeal) -> Void
     let onOpenCalendar: () -> Void
@@ -322,6 +323,7 @@ private struct HomeAllTimelineRow: View {
             .background(HomeyTheme.backgroundPrimary.opacity(0.42), in: RoundedRectangle(cornerRadius: HomeyRadius.button, style: .continuous))
         }
         .buttonStyle(.plain)
+        .sheet(item: $googleDetail) { GoogleCalendarEventDetailView(event: $0) }
     }
 
     private var thumbnail: some View {
@@ -381,8 +383,8 @@ private struct HomeAllTimelineRow: View {
         switch item.kind {
         case .meal(let plannedMeal):
             onOpenMeal(plannedMeal)
-        case .calendarEvent:
-            onOpenCalendar()
+        case .calendarEvent(let event):
+            if event.isGoogleEvent { googleDetail = event } else { onOpenCalendar() }
         }
     }
 

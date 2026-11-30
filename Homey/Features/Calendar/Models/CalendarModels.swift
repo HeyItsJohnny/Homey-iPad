@@ -29,6 +29,9 @@ struct CalendarEvent: Codable, Identifiable, Hashable {
     let updatedAt: Date
     let assignedUserIds: [UUID]
 
+    // Display-only payload. Never encoded into the native Calendar RPC contract.
+    var googleOccurrence: GoogleCalendarOccurrence? = nil
+    var isGoogleEvent: Bool { googleOccurrence != nil }
     var id: String { occurrenceId }
 
     var occurrenceEndsAt: Date {
@@ -95,6 +98,21 @@ struct CalendarEvent: Codable, Identifiable, Hashable {
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         assignedUserIds = try container.decodeIfPresent([UUID].self, forKey: .assignedUserIds) ?? []
+    }
+
+    init(google occurrence: GoogleCalendarOccurrence, homeID: UUID, interval: DateInterval) {
+        googleOccurrence = occurrence
+        eventId = occurrence.source_id // Display identity uses the full namespaced occurrenceId.
+        occurrenceId = occurrence.id; occurrenceStartsAt = interval.start; homeId = homeID
+        categoryId = nil; categoryName = "Google Calendar"; categoryColorHex = nil
+        categoryIconName = "g.circle"; title = occurrence.displayTitle
+        notes = occurrence.details_redacted ? nil : occurrence.description
+        location = occurrence.details_redacted ? nil : occurrence.location
+        startsAt = interval.start; endsAt = interval.end; isAllDay = occurrence.is_all_day
+        timezone = occurrence.timezone; isRecurring = false; isException = false
+        recurrenceFrequency = nil; recurrenceInterval = 1; recurrenceDaysOfWeek = nil
+        recurrenceEndDate = nil; recurrenceCount = nil; createdBy = nil; updatedBy = nil
+        createdAt = .distantPast; updatedAt = .distantPast; assignedUserIds = []
     }
 
     private static func decodeDateOnlyIfPresent(

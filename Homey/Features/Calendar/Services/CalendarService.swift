@@ -6,10 +6,15 @@ import Supabase
 @MainActor
 final class CalendarService: ObservableObject {
     private let client = SupabaseManager.shared.client
-    private let calendar: Calendar
+    private let baseCalendar: Calendar
+    private var calendar: Calendar {
+        var value = baseCalendar
+        if let zone = GoogleCalendarStore.shared.homeTimezone { value.timeZone = zone }
+        return value
+    }
 
     init(calendar: Calendar = .autoupdatingCurrent) {
-        self.calendar = calendar
+        self.baseCalendar = calendar
     }
 
     func fetchEvents(homeId: UUID, rangeStart: Date, rangeEnd: Date) async throws -> [CalendarEvent] {
@@ -41,7 +46,18 @@ final class CalendarService: ObservableObject {
                 .execute()
                 .value
 
-            return deduplicatedEvents(events, sourceOperation: sourceOperation).sortedForCalendarDisplay()
+            var displayEvents = deduplicatedEvents(events, sourceOperation: sourceOperation)
+            do {
+                let occurrences = try await GoogleCalendarStore.shared.events(home: homeId, start: rangeStart, end: rangeEnd)
+                var homeCalendar = calendar
+                if let zone = GoogleCalendarStore.shared.homeTimezone { homeCalendar.timeZone = zone }
+                displayEvents += occurrences.compactMap { occurrence in
+                    guard let interval = occurrence.interval(calendar: homeCalendar) else { return nil }
+                    return CalendarEvent(google: occurrence, homeID: homeId, interval: interval)
+                }
+            } catch is CancellationError { throw CancellationError() }
+            catch { /* Keep native events usable; the integration store presents the external error. */ }
+            return displayEvents.sortedForCalendarDisplay()
         } catch {
             if isExpectedCancellation(error) {
                 throw CancellationError()

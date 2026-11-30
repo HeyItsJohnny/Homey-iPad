@@ -32,17 +32,21 @@ private final class CalendarHomeHubViewModel: ObservableObject {
     @Published private(set) var errorMessage: String?
 
     private let calendarService = CalendarService()
+    private var generation = UUID()
 
     func load(homeID: UUID?, date: Date, calendar: Calendar) async {
+        generation = UUID()
+        let token = generation
         guard let homeID, let range = Self.visibleRange(containing: date, calendar: calendar) else {
             events = []
             categories = []
             return
         }
 
+        events = []
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer { if generation == token { isLoading = false } }
 
         do {
             async let loadedEvents = calendarService.fetchEvents(
@@ -53,12 +57,13 @@ private final class CalendarHomeHubViewModel: ObservableObject {
             async let loadedCategories = calendarService.fetchCategories(homeId: homeID)
             let (newEvents, newCategories) = try await (loadedEvents, loadedCategories)
             try Task.checkCancellation()
-
+            guard generation == token else { return }
             events = newEvents
             categories = newCategories
         } catch is CancellationError {
             return
         } catch {
+            guard generation == token else { return }
             events = []
             categories = []
             errorMessage = "Calendar events couldn’t be loaded right now."
@@ -67,7 +72,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
 
     func activities(in range: DateInterval) -> [HomeHubActivity] {
         events.compactMap { event -> HomeHubActivity? in
-            guard event.occurrenceStartsAt < range.end, event.occurrenceEndsAt > range.start else { return nil }
+            guard event.overlapsRange(start: range.start, end: range.end) else { return nil }
             return HomeHubActivity(
                 id: "event-\(event.occurrenceId)",
                 title: event.title,
@@ -139,7 +144,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
         calendar: Calendar,
         shouldRefresh: Bool
     ) async -> Bool {
-        guard event.homeId == homeID,
+        guard !event.isGoogleEvent, event.homeId == homeID,
               validateCategory(draft.categoryId, allowedCategoryIDs: allowedCategoryIDs),
               !isSaving else { return false }
         let range = normalizedRange(for: draft, calendar: calendar)
@@ -197,7 +202,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
         refreshDate: Date,
         calendar: Calendar
     ) async -> Bool {
-        guard event.homeId == homeID, !isDeleting else { return false }
+        guard !event.isGoogleEvent, event.homeId == homeID, !isDeleting else { return false }
         isDeleting = true
         errorMessage = nil
         defer { isDeleting = false }
@@ -256,6 +261,8 @@ private final class CalendarHomeHubViewModel: ObservableObject {
 
 struct CalendarHomeHubView: View {
     @EnvironmentObject private var homeService: HomeService
+    @EnvironmentObject private var googleCalendars: GoogleCalendarStore
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = CalendarHomeHubViewModel()
     @State private var mode: HomeHubCalendarMode = .week
     @State private var selectedDate = Date()
@@ -282,6 +289,12 @@ struct CalendarHomeHubView: View {
         VStack(alignment: .leading, spacing: 16) {
             header
             dateNavigation
+            if let error = googleCalendars.eventErrorMessage {
+                HStack {
+                    Text(error).font(.caption).foregroundStyle(HomeyTheme.danger)
+                    Button("Retry") { Task { await reload() } }
+                }
+            }
 
             HStack(alignment: .top, spacing: 16) {
                 mainCalendar
@@ -298,7 +311,15 @@ struct CalendarHomeHubView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task(id: loadKey) {
+            HomeHubFormatters.configure(calendar: calendar)
             await viewModel.load(homeID: homeService.selectedHomeID, date: selectedDate, calendar: calendar)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .homeyCalendarEventsDidChange)) { _ in
+            Task { await reload() }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await reload() } } }
+        .onChange(of: googleCalendars.revision) { _, _ in
+            detailEvent = nil; editorPresentation = nil; pendingEditorPresentation = nil
         }
         .sheet(item: $editorPresentation) { presentation in
             EventEditorView(
@@ -322,7 +343,8 @@ struct CalendarHomeHubView: View {
             )
         }
         .sheet(item: $detailEvent, onDismiss: presentPendingEditor) { event in
-            CalendarHomeHubEventDetailView(
+            if event.isGoogleEvent { GoogleCalendarEventDetailView(event: event) }
+            else { CalendarHomeHubEventDetailView(
                 event: event,
                 category: viewModel.categories.first { $0.id == event.categoryId },
                 assignedMembers: assignedMembers(for: event),
@@ -343,8 +365,13 @@ struct CalendarHomeHubView: View {
                     ) else { return false }
                     return await delete(event, scope: scope, presentation: presentation)
                 }
-            )
+            ) }
         }
+    }
+
+    private func reload() async {
+        HomeHubFormatters.configure(calendar: calendar)
+        await viewModel.load(homeID: homeService.selectedHomeID, date: selectedDate, calendar: calendar)
     }
 
     private var header: some View {
@@ -366,6 +393,7 @@ struct CalendarHomeHubView: View {
             }
             .buttonStyle(.plain)
             .disabled(homeService.selectedHomeID == nil)
+            GoogleCalendarMenuButton()
         }
         .padding(.trailing, 78)
     }
@@ -1412,7 +1440,7 @@ private struct SelectedDayAgendaCard: View {
             SelectedDayAgendaRow(activity: activity)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens event details")
+        .accessibilityHint(activity.event.isGoogleEvent ? "Opens read-only Google Calendar event details" : "Opens event details")
     }
 
 }
@@ -1465,6 +1493,11 @@ private extension View {
 }
 
 private enum HomeHubFormatters {
+    static func configure(calendar: Calendar) {
+        for formatter in [fullDay, shortDate, monthYear, weekday, hour, time, agendaDay] {
+            formatter.calendar = calendar; formatter.timeZone = calendar.timeZone
+        }
+    }
     static let fullDay: DateFormatter = formatter("EEE, MMM d, yyyy")
     static let shortDate: DateFormatter = formatter("MMM d")
     static let monthYear: DateFormatter = formatter("MMMM yyyy")

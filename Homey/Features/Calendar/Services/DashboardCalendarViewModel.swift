@@ -42,6 +42,7 @@ final class DashboardCalendarViewModel: ObservableObject {
     }
 
     func reload() {
+        upcomingEvents.removeAll(where: \.isGoogleEvent)
         load(homeId: activeHomeId)
     }
 

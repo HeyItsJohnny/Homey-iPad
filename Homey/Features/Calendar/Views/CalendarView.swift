@@ -5,7 +5,9 @@ struct CalendarView: View {
 
     @EnvironmentObject private var authenticationService: AuthenticationService
     @EnvironmentObject private var homeService: HomeService
+    @EnvironmentObject private var googleCalendars: GoogleCalendarStore
     @StateObject private var viewModel = CalendarViewModel()
+    @State private var googleDetail: CalendarEvent?
     @State private var editorPresentation: CalendarEditorPresentation?
     @State private var chorePresentation: ChoreCalendarPresentation?
     @State private var mealPresentation: MealCalendarPresentation?
@@ -58,6 +60,8 @@ struct CalendarView: View {
             }
         }
         .task(id: selectedHome?.id) {
+            CalendarViewFormatters.configureTimezone(selectedHome?.timezone)
+            viewModel.configureTimezone(selectedHome?.timezone)
             viewModel.configureWeekStart(selectedHome?.weekStartsOn)
             await loadMembersIfNeeded()
             await viewModel.loadInitialData(homeId: selectedHome?.id)
@@ -65,6 +69,11 @@ struct CalendarView: View {
             if let focusDate {
                 await viewModel.focus(on: focusDate)
             }
+        }
+        .onChange(of: selectedHome?.timezone) { _, zone in
+            CalendarViewFormatters.configureTimezone(zone)
+            viewModel.configureTimezone(zone)
+            Task { await viewModel.reload() }
         }
         .onChange(of: selectedHome?.weekStartsOn) { _, newValue in
             viewModel.configureWeekStart(newValue)
@@ -88,11 +97,13 @@ struct CalendarView: View {
         }
         .task {
             for await notification in NotificationCenter.default.notifications(named: .homeyCalendarEventsDidChange) {
+                viewModel.invalidateGoogleEvents()
                 let reason = notification.userInfo?[HomeyCalendarRefreshReason.userInfoKey] as? String
                     ?? HomeyCalendarRefreshReason.calendarEventsChanged
                 await viewModel.reloadAfterExternalCalendarChange(reason: reason)
             }
         }
+        .sheet(item: $googleDetail) { GoogleCalendarEventDetailView(event: $0) }
         .sheet(item: $editorPresentation) { presentation in
             EventEditorView(
                 mode: presentation.mode,
@@ -340,6 +351,12 @@ struct CalendarView: View {
 
     private var calendarContent: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if let error = googleCalendars.eventErrorMessage {
+                HStack {
+                    Text(error).font(.caption).foregroundStyle(HomeyTheme.danger)
+                    Button("Retry") { Task { await viewModel.reload() } }
+                }
+            }
             calendarFilterButtons
 
             if viewModel.eventFilter == .all {
@@ -558,6 +575,7 @@ struct CalendarView: View {
     }
 
     private func presentEditEditor(for event: CalendarEvent) {
+        if event.isGoogleEvent { googleDetail = event; return }
         successMessage = nil
         Task {
             await presentEditEditorAfterChoreLinkCheck(for: event)
@@ -1079,6 +1097,7 @@ private struct CalendarEventPill: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
+                    if event.isGoogleEvent { Text("Google Calendar").font(.caption2).foregroundStyle(HomeyTheme.success) }
                     Text(title)
                         .font(style == .month ? .caption2.weight(.bold) : .caption.weight(.bold))
                         .foregroundStyle(HomeyTheme.textPrimary)
@@ -1398,6 +1417,12 @@ private struct CalendarStatusBanner: View {
 }
 
 private enum CalendarViewFormatters {
+    static func configureTimezone(_ identifier: String?) {
+        let zone = identifier.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent
+        for formatter in [monthAndYear, selectedDate, eventTime, weekdayName, monthName, shortMonthName, dayNumber, year, monthAndDay, monthDayAndYear] {
+            formatter.timeZone = zone
+        }
+    }
     static let monthAndYear: DateFormatter = {
         let formatter = DateFormatter()
         formatter.calendar = .autoupdatingCurrent

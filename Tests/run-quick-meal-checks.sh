@@ -20,6 +20,8 @@ xcrun swiftc -module-cache-path "$quick_check_dir/cache" \
  Homey/Features/Meals/Models/MealEventDetail.swift \
  Homey/Features/Meals/Models/MealLoadFailure.swift \
  Homey/Features/Meals/Models/AutoPlanModels.swift \
+ Homey/Features/Calendar/Models/GoogleCalendarModels.swift \
+ Homey/Features/Calendar/Models/GoogleCalendarOAuth.swift \
  Homey/Features/Calendar/Models/CalendarModels.swift \
  Homey/Features/Meals/Services/AutoPlanEngine.swift \
  Tests/QuickMealAutoPlanChecks.swift -o "$quick_check_dir/auto-plan-checks"

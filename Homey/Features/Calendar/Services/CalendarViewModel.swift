@@ -78,6 +78,11 @@ final class CalendarViewModel: ObservableObject {
         self.selectedDate = today
     }
 
+    func configureTimezone(_ identifier: String?) {
+        calendar.timeZone = identifier.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent
+        updateSelectedDayEvents()
+    }
+
     func configureWeekStart(_ weekStartsOn: Int?) {
         let firstWeekday = weekStartsOn == 2 ? 2 : (weekStartsOn == 1 ? 1 : Calendar.autoupdatingCurrent.firstWeekday)
         guard calendar.firstWeekday != firstWeekday else {
@@ -133,14 +138,17 @@ final class CalendarViewModel: ObservableObject {
 
         do {
             let requestMode = displayMode
-            let requestMonth = visibleMonth
             let requestWeekRange = visibleWeekRange()
+            let monthDays = visibleDays()
+            let monthStart = monthDays.first
+            let monthEnd = monthDays.last.flatMap { calendar.date(byAdding: .day, value: 1, to: $0) }
             let requestHomeId = activeHomeId
 
             async let loadedEvents: [CalendarEvent] = {
                 switch requestMode {
                 case .month:
-                    return try await calendarService.fetchEventsForVisibleMonth(homeId: requestHomeId, month: requestMonth)
+                    guard let monthStart, let monthEnd else { throw CalendarServiceError.invalidDateRange }
+                    return try await calendarService.fetchEvents(homeId: requestHomeId, rangeStart: monthStart, rangeEnd: monthEnd)
                 case .week:
                     guard let requestWeekRange else {
                         throw CalendarServiceError.invalidDateRange
@@ -182,6 +190,12 @@ final class CalendarViewModel: ObservableObject {
 
             errorMessage = error.localizedDescription
         }
+    }
+
+    func invalidateGoogleEvents() {
+        loadGeneration += 1
+        events.removeAll(where: \.isGoogleEvent)
+        updateSelectedDayEvents()
     }
 
     func reloadAfterExternalCalendarChange(reason: String) async {
@@ -763,11 +777,11 @@ extension CalendarEvent {
             return false
         }
 
-        return occurrenceStartsAt < startOfNextDay && occurrenceEndsAt > startOfDay
+        return occurrenceStartsAt < startOfNextDay && (occurrenceEndsAt > startOfDay || occurrenceEndsAt == occurrenceStartsAt && occurrenceStartsAt >= startOfDay)
     }
 
     func overlapsRange(start: Date, end: Date) -> Bool {
-        occurrenceStartsAt < end && occurrenceEndsAt > start
+        occurrenceStartsAt < end && (occurrenceEndsAt > start || occurrenceEndsAt == occurrenceStartsAt && occurrenceStartsAt >= start)
     }
 }
 

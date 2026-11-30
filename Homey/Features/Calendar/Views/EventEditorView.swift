@@ -98,6 +98,13 @@ struct EventEditorView: View {
     }
 
     var body: some View {
+        Group {
+            if let event = mode.event, event.isGoogleEvent { GoogleCalendarEventDetailView(event: event) }
+            else { nativeEditor }
+        }
+    }
+
+    private var nativeEditor: some View {
         NavigationStack {
             ZStack {
                 HomeyTheme.backgroundPrimary
