@@ -2,6 +2,27 @@ import Combine
 import Foundation
 import LocalAuthentication
 
+enum HomeyBiometricKind: String {
+    case faceID = "Face ID"
+    case touchID = "Touch ID"
+
+    var symbol: String { self == .faceID ? "faceid" : "touchid" }
+}
+
+enum BiometricSetupAvailability: Equatable {
+    case available(HomeyBiometricKind)
+    case notEnrolled(HomeyBiometricKind)
+    case temporarilyUnavailable
+    case unsupported
+}
+
+struct BiometricSetupOffer: Identifiable {
+    let accountID: UUID
+    let kind: HomeyBiometricKind
+    let needsSystemEnrollment: Bool
+    var id: UUID { accountID }
+}
+
 /// A device-owner gate only. Never changes Homey profiles, memberships, or roles.
 @MainActor
 final class DeviceUnlockService: ObservableObject {
@@ -14,6 +35,11 @@ final class DeviceUnlockService: ObservableObject {
     @Published private(set) var canAuthenticate = false
     @Published private(set) var availabilityMessage = ""
     @Published private(set) var errorMessage: String?
+    @Published private(set) var biometricSetupAvailability: BiometricSetupAvailability = .unsupported
+    // Shared across iPad windows; view refreshes and auth notifications cannot
+    // claim a second offer for the same account during this process.
+    private var offeredAccountIDs: Set<UUID> = []
+    @Published private(set) var automaticOfferAccountID: UUID?
 
     private let defaults: UserDefaults
     private var protectedAccountID: String?
@@ -34,6 +60,7 @@ final class DeviceUnlockService: ObservableObject {
     func bindAccount(_ id: UUID) {
         guard accountID != id else { return }
         cancelAuthentication()
+        automaticOfferAccountID = nil
         accountID = id
         if let protectedAccountID, protectedAccountID != id.uuidString {
             reset()
@@ -44,6 +71,7 @@ final class DeviceUnlockService: ObservableObject {
 
     func sessionBecameUnavailable() {
         cancelAuthentication()
+        automaticOfferAccountID = nil
         accountID = nil
         isLocked = isEnabled
         errorMessage = nil
@@ -53,6 +81,7 @@ final class DeviceUnlockService: ObservableObject {
 
     func reset() {
         cancelAuthentication()
+        automaticOfferAccountID = nil
         defaults.removeObject(forKey: Self.preferenceKey)
         protectedAccountID = nil
         accountID = nil
@@ -64,12 +93,29 @@ final class DeviceUnlockService: ObservableObject {
     func refreshAvailability() {
         let context = LAContext()
         var error: NSError?
-        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        let biometricsAvailable = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        let kind: HomeyBiometricKind?
         switch context.biometryType {
-        case .faceID: biometricName = "Face ID"
-        case .touchID: biometricName = "Touch ID"
-        default: biometricName = "Face ID / Touch ID"
+        case .faceID: kind = .faceID
+        case .touchID: kind = .touchID
+        default: kind = nil
         }
+        biometricName = kind?.rawValue ?? "Face ID / Touch ID"
+        if let kind {
+            if biometricsAvailable {
+                biometricSetupAvailability = .available(kind)
+            } else if error?.domain == LAError.errorDomain,
+                      error?.code == LAError.biometryNotEnrolled.rawValue {
+                biometricSetupAvailability = .notEnrolled(kind)
+            } else {
+                // Lockout, permissions and transient system failures are not
+                // enrollment failures. Leave the automatic offer pending.
+                biometricSetupAvailability = .temporarilyUnavailable
+            }
+        } else {
+            biometricSetupAvailability = .unsupported
+        }
+        error = nil
         canAuthenticate = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
         if !canAuthenticate {
             availabilityMessage = "Set up an iPad passcode in Settings to enable device unlock."
@@ -80,7 +126,44 @@ final class DeviceUnlockService: ObservableObject {
         }
     }
 
-    func setEnabled(_ enabled: Bool) async {
+    func claimAutomaticBiometricOffer(for id: UUID) -> BiometricSetupOffer? {
+        guard accountID == id, !isEnabled, !isAuthenticating,
+              !isAccountAuthenticationInProgress, sceneIsActive,
+              automaticOfferAccountID == nil, !offeredAccountIDs.contains(id),
+              !defaults.bool(forKey: automaticOfferDismissalKey(for: id)) else { return nil }
+        refreshAvailability()
+        let kind: HomeyBiometricKind
+        let needsEnrollment: Bool
+        switch biometricSetupAvailability {
+        case .available(let value): kind = value; needsEnrollment = false
+        case .notEnrolled(let value): kind = value; needsEnrollment = true
+        case .temporarilyUnavailable, .unsupported: return nil
+        }
+        offeredAccountIDs.insert(id)
+        automaticOfferAccountID = id
+        errorMessage = nil
+        return BiometricSetupOffer(accountID: id, kind: kind, needsSystemEnrollment: needsEnrollment)
+    }
+
+    func dismissAutomaticBiometricOffer(for id: UUID) {
+        guard accountID == id, automaticOfferAccountID == id else { return }
+        defaults.set(true, forKey: automaticOfferDismissalKey(for: id))
+    }
+
+    func finishAutomaticBiometricOffer(for id: UUID) {
+        if automaticOfferAccountID == id { automaticOfferAccountID = nil }
+    }
+
+    func enableAutomaticBiometricOffer(for id: UUID) async {
+        guard accountID == id, automaticOfferAccountID == id else { return }
+        await setEnabled(true, requiringBiometrics: true)
+    }
+
+    private func automaticOfferDismissalKey(for id: UUID) -> String {
+        "homey.biometricSetupOfferDismissed.\(id.uuidString)"
+    }
+
+    func setEnabled(_ enabled: Bool, requiringBiometrics: Bool = false) async {
         guard !isAuthenticating, !isAccountAuthenticationInProgress, sceneIsActive, let accountID else { return }
         if !enabled {
             defaults.removeObject(forKey: Self.preferenceKey)
@@ -93,7 +176,14 @@ final class DeviceUnlockService: ObservableObject {
         guard !isEnabled else { return }
         refreshAvailability()
         guard canAuthenticate else { errorMessage = availabilityMessage; return }
-        let success = await authenticate(reason: "Enable device-owner unlock for this shared Homey iPad.")
+        if requiringBiometrics {
+            guard case .available = biometricSetupAvailability else {
+                errorMessage = "\(biometricName) is unavailable. Check iPadOS Settings or try again later."
+                return
+            }
+        }
+        let success = await authenticate(reason: "Enable device-owner unlock for this shared Homey iPad.",
+            policy: requiringBiometrics ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication)
         guard success, self.accountID == accountID, sceneIsActive else { return }
         protectedAccountID = accountID.uuidString
         defaults.set(protectedAccountID, forKey: Self.preferenceKey)
@@ -166,7 +256,7 @@ final class DeviceUnlockService: ObservableObject {
         isAuthenticating = false
     }
 
-    private func authenticate(reason: String) async -> Bool {
+    private func authenticate(reason: String, policy: LAPolicy = .deviceOwnerAuthentication) async -> Bool {
         guard !isAuthenticating else { return false }
         let id = UUID()
         let context = LAContext()
@@ -185,7 +275,7 @@ final class DeviceUnlockService: ObservableObject {
             context.invalidate()
         }
         do {
-            let success = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            let success = try await context.evaluatePolicy(policy, localizedReason: reason)
             guard attemptID == id else { return false }
             // Successful LocalAuthentication can return just before didActivate.
             // Allow success while inactive; background explicitly cancels this attempt.

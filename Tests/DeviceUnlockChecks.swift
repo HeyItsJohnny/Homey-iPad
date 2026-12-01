@@ -14,6 +14,16 @@ struct DeviceUnlockChecks {
             print("PASS: fresh-process preference restoration starts locked")
             return
         }
+        if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--verify-offer-dismissed" {
+            let defaults = UserDefaults(suiteName: CommandLine.arguments[2])!
+            let gate = DeviceUnlockService(defaults: defaults)
+            let id = UUID(uuidString: CommandLine.arguments[3])!
+            gate.bindAccount(id)
+            precondition(gate.claimAutomaticBiometricOffer(for: id) == nil,
+                         "dismissal survives process termination")
+            print("PASS: fresh-process automatic offer dismissal")
+            return
+        }
         var count = 0
         func check(_ value: @autoclosure () -> Bool, _ label: String) {
             precondition(value(), label); count += 1
@@ -128,6 +138,128 @@ struct DeviceUnlockChecks {
         accountBLaunch.bindAccount(userB)
         await accountBLaunch.setEnabled(true)
         check(!accountBLaunch.isEnabled, "unavailable device authentication cannot enable protection")
+
+        // Exercise the production offer and setup workflow without native UI.
+        LAContext.available = true
+        LAContext.testBiometry = .faceID
+        let offerGate = DeviceUnlockService(defaults: defaults)
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "no offer without account binding")
+        offerGate.bindAccount(userA)
+        check(offerGate.claimAutomaticBiometricOffer(for: userB) == nil, "cannot offer for another account")
+        LAContext.biometricError = .biometryLockout
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "lockout defers the offer")
+        check(offerGate.biometricSetupAvailability == .temporarilyUnavailable, "lockout is not missing enrollment")
+        LAContext.biometricError = .biometryNotAvailable
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "temporary failure defers without dismissal")
+        LAContext.biometricError = nil
+        offerGate.sceneWillDeactivate()
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "inactive scene cannot claim")
+        offerGate.sceneDidActivate()
+        check(offerGate.beginAccountAuthentication(), "account ceremony starts before offer")
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "account auth prevents competing offer")
+        offerGate.endAccountAuthentication()
+        let faceOffer = offerGate.claimAutomaticBiometricOffer(for: userA)
+        check(faceOffer?.kind == .faceID && faceOffer?.needsSystemEnrollment == false, "Face ID offer after temporary recovery")
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "duplicate auth notifications and windows cannot claim twice")
+        LAContext.outcome = .failure(MockAuthenticationError.cancelled)
+        await offerGate.enableAutomaticBiometricOffer(for: userA)
+        check(!offerGate.isEnabled && defaults.string(forKey: key) == nil, "setup cancellation leaves preference disabled")
+        LAContext.outcome = .failure(MockAuthenticationError.failed)
+        await offerGate.enableAutomaticBiometricOffer(for: userA)
+        check(!offerGate.isEnabled, "failed setup never enables")
+        LAContext.biometricError = .biometryLockout
+        let evaluationCount = LAContext.evaluatedPolicies.count
+        await offerGate.enableAutomaticBiometricOffer(for: userA)
+        check(!offerGate.isEnabled && LAContext.evaluatedPolicies.count == evaluationCount,
+              "lockout between offer and Enable cannot fall back to passcode")
+        LAContext.biometricError = nil
+        LAContext.outcome = .success(true)
+        await offerGate.enableAutomaticBiometricOffer(for: userA)
+        check(offerGate.isEnabled && !offerGate.isLocked, "successful offer enables existing gate")
+        check(LAContext.evaluatedPolicies.last == .deviceOwnerAuthenticationWithBiometrics,
+              "automatic offer verifies actual biometrics")
+        offerGate.finishAutomaticBiometricOffer(for: userA)
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "enabled unlock never offered again")
+        offerGate.sceneWillDeactivate(); offerGate.sceneDidActivate()
+        await offerGate.unlock(using: auth)
+        check(!offerGate.isLocked && LAContext.evaluatedPolicies.last == .deviceOwnerAuthentication,
+              "subsequent access reuses existing session-validated passcode-capable gate")
+        await offerGate.setEnabled(false)
+        check(offerGate.claimAutomaticBiometricOffer(for: userA) == nil, "Settings disable does not trigger another automatic offer")
+        offerGate.reset(); offerGate.bindAccount(userB)
+        LAContext.testBiometry = .touchID
+        let touchOffer = offerGate.claimAutomaticBiometricOffer(for: userB)
+        check(touchOffer?.kind == .touchID, "second account independently receives Touch ID offer")
+        offerGate.dismissAutomaticBiometricOffer(for: userB)
+        offerGate.finishAutomaticBiometricOffer(for: userB)
+        check(!offerGate.isEnabled && defaults.string(forKey: key) == nil, "Not Now never enables protection")
+        defaults.synchronize()
+        let dismissedChild = Process()
+        dismissedChild.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        dismissedChild.arguments = ["--verify-offer-dismissed", suite, userB.uuidString]
+        try dismissedChild.run(); dismissedChild.waitUntilExit()
+        check(dismissedChild.terminationStatus == 0, "Not Now persists in a fresh process")
+        offerGate.reset(); offerGate.bindAccount(userB)
+        check(offerGate.claimAutomaticBiometricOffer(for: userB) == nil, "logout/login retains per-account dismissal")
+        await offerGate.setEnabled(true)
+        check(offerGate.isEnabled, "Not Now preserves existing Settings activation")
+        offerGate.reset()
+        let unenrolledUser = UUID()
+        offerGate.bindAccount(unenrolledUser)
+        LAContext.biometricError = .biometryNotEnrolled
+        let enrollmentOffer = offerGate.claimAutomaticBiometricOffer(for: unenrolledUser)
+        check(enrollmentOffer?.needsSystemEnrollment == true && enrollmentOffer?.kind == .touchID,
+              "unenrolled Touch ID explains iPadOS setup")
+        await offerGate.enableAutomaticBiometricOffer(for: unenrolledUser)
+        check(!offerGate.isEnabled, "system enrollment explanation cannot enable unlock")
+        offerGate.dismissAutomaticBiometricOffer(for: unenrolledUser)
+        offerGate.finishAutomaticBiometricOffer(for: unenrolledUser)
+        let enrollmentRelaunch = DeviceUnlockService(defaults: defaults)
+        enrollmentRelaunch.bindAccount(unenrolledUser)
+        check(enrollmentRelaunch.claimAutomaticBiometricOffer(for: unenrolledUser) == nil,
+              "unenrolled explanation does not repeatedly prompt")
+        LAContext.biometricError = nil
+        LAContext.testBiometry = .none
+        let unsupported = DeviceUnlockService(defaults: defaults)
+        unsupported.bindAccount(UUID())
+        check(unsupported.biometricSetupAvailability == .unsupported, "hardware absence identified")
+        let noHardwareUser = UUID()
+        unsupported.bindAccount(noHardwareUser)
+        check(unsupported.claimAutomaticBiometricOffer(for: noHardwareUser) == nil, "no automatic offer without hardware")
+
+        LAContext.testBiometry = .faceID
+        let staleGate = DeviceUnlockService(defaults: defaults)
+        let staleUser = UUID(), newUser = UUID()
+        staleGate.bindAccount(staleUser)
+        check(staleGate.claimAutomaticBiometricOffer(for: staleUser) != nil, "stale setup starts eligible")
+        staleGate.bindAccount(newUser)
+        await staleGate.enableAutomaticBiometricOffer(for: staleUser)
+        check(!staleGate.isEnabled, "old offer cannot enable another account")
+        staleGate.finishAutomaticBiometricOffer(for: staleUser)
+        check(staleGate.claimAutomaticBiometricOffer(for: newUser) != nil, "new account has independent eligibility")
+        LAContext.pauseEvaluation = true
+        let lateSetup = Task { await staleGate.enableAutomaticBiometricOffer(for: newUser) }
+        while LAContext.continuation == nil { await Task.yield() }
+        staleGate.sceneDidEnterBackground()
+        LAContext.continuation!.resume(); LAContext.continuation = nil
+        await lateSetup.value
+        check(!staleGate.isEnabled && defaults.string(forKey: key) == nil,
+              "late biometric setup success after background cannot persist preference")
+        staleGate.sceneDidActivate()
+        let switchedUser = UUID()
+        let switchingSetup = Task { await staleGate.enableAutomaticBiometricOffer(for: newUser) }
+        while LAContext.continuation == nil { await Task.yield() }
+        staleGate.bindAccount(switchedUser)
+        LAContext.continuation!.resume(); LAContext.continuation = nil
+        await switchingSetup.value
+        check(!staleGate.isEnabled && defaults.string(forKey: key) == nil,
+              "late setup success after account switch cannot persist preference")
+        LAContext.pauseEvaluation = false
+        LAContext.biometricError = .biometryNotEnrolled
+        let faceEnrollment = staleGate.claimAutomaticBiometricOffer(for: switchedUser)
+        check(faceEnrollment?.kind == .faceID && faceEnrollment?.needsSystemEnrollment == true,
+              "unenrolled Face ID uses device-specific explanation")
+        LAContext.biometricError = nil
         print("Passed \(count) actual DeviceUnlockService checks with mocked auth and biometric boundaries")
     }
 }

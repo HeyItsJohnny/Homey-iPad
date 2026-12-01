@@ -26,6 +26,7 @@ struct RootView: View {
         .task {
             await authenticationService.restoreSession()
         }
+        .modifier(BiometricSetupOfferPresentation(readyAccountID: biometricOfferReadyAccountID))
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, authenticationService.authenticationState == .emailVerificationRequired,
                authenticationService.session != nil {
@@ -49,6 +50,18 @@ struct RootView: View {
                 homeService.clearAuthenticatedState()
             }
         }
+    }
+
+    private var biometricOfferReadyAccountID: UUID? {
+        guard !passwordRecovery.state.isPresented,
+              authenticationService.authenticationState == .authenticated,
+              !authenticationService.isLoading,
+              let session = authenticationService.session, !session.isExpired,
+              let user = authenticationService.currentUser, user.id == session.user.id,
+              user.isComplete, loadedHomeUserID == user.id,
+              !homeService.isLoading,
+              homeService.selectedHome() != nil else { return nil }
+        return user.id
     }
 
     @ViewBuilder
@@ -110,6 +123,7 @@ struct RootView: View {
             // Keep household onboarding/invitations uninterrupted. This offer is
             // separate from the dashboard and never starts native UI automatically.
             if authenticationService.shouldOfferPasskeySetup,
+               deviceUnlock.automaticOfferAccountID == nil,
                !homeService.isLoading,
                loadedHomeUserID == authenticationService.currentUser?.id,
                homeService.selectedHomeID != nil,

@@ -43,7 +43,8 @@ unlock = service.split('    func unlock(using')[1].split('    func beginAccountA
 assert unlock.index('validateSessionForDeviceUnlock()') < unlock.index('await authenticate(reason:') < unlock.index('isLocked = false')
 assert 'authentication.authenticationState == .authenticated' in unlock
 assert 'accountID == expectedAccountID' in unlock
-assert '.evaluatePolicy(.deviceOwnerAuthentication' in service
+assert 'policy: LAPolicy = .deviceOwnerAuthentication' in service
+assert 'context.evaluatePolicy(policy,' in service
 assert route.index('case .loading:') < route.index('case .authenticated:')
 assert route.index('case .profileInitializationRequired:') < route.index('case .authenticated:')
 assert route.index('deviceUnlock.isEnabled && deviceUnlock.isLocked') < route.index('private var authenticatedContent')
@@ -57,4 +58,29 @@ assert 'UIWindow(windowScene: scene)' in shield and '.alert + 1' in shield
 passkey = auth.split('    func registerPasskey(')[1].split('    private func isPasskeyCancellation')[0]
 assert 'deviceUnlock.reset()' not in passkey and 'resetDeviceProtection: true' not in passkey
 assert 'client.auth.registerPasskey' in passkey and 'client.auth.deletePasskey' in passkey
+offer = read('Homey/Core/Security/BiometricSetupOfferView.swift')
+readiness = route.split('    private var biometricOfferReadyAccountID:')[1].split('    @ViewBuilder')[0]
+for requirement in ['!passwordRecovery.state.isPresented', '.authenticated', '!authenticationService.isLoading',
+                    '!session.isExpired', 'user.id == session.user.id', 'user.isComplete',
+                    'loadedHomeUserID == user.id', '!homeService.isLoading', 'homeService.selectedHome() != nil']:
+    assert requirement in readiness, requirement
+for requirement in ['scenePhase == .active', '!deviceUnlock.isEnabled', '!deviceUnlock.isAuthenticating',
+                    '!deviceUnlock.isAccountAuthenticationInProgress', 'controller.presentedViewController == nil',
+                    'window.windowScene?.activationState == .foregroundActive', '.task(id: candidateAccountID)',
+                    '.onChange(of: readyAccountID)', 'phase == .background', '.presentationSizing(.form)',
+                    'enableAutomaticBiometricOffer(for: offer.accountID)',
+                    'dismissAutomaticBiometricOffer(for: offer.accountID)']:
+    assert requirement in offer, requirement
+assert 'deviceUnlock.automaticOfferAccountID == nil' in route  # defer the independent passkey banner
+assert 'evaluatePolicy' not in offer and 'LAContext' not in offer  # no second biometric workflow
+assert 'signOut' not in offer and 'client.auth' not in offer  # no provider/session changes
+enable_button = offer.split('if !offer.needsSystemEnrollment {')[1].split('                Button {')[1]
+enable_button = enable_button.split('                Button {')[0]
+assert 'Text(isEnabling ? "Verifying…" : "Enable \\(offer.kind.rawValue)")' in enable_button
+assert '.buttonStyle(HomeyPrimaryButtonStyle())' in enable_button
+assert 'guard !isEnabling else { return }' in enable_button
+assert enable_button.index('await deviceUnlock.enableAutomaticBiometricOffer(for: offer.accountID)') < enable_button.index('if deviceUnlock.isEnabled { onClose() }')
+assert enable_button.count('onClose()') == 1  # never dismiss before successful verification
 print('Passed restoration/nil/profile failure preservation, explicit reset policy, lock routing and passkey isolation contracts')
+print('Passed post-onboarding/session identity, foreground/presentation, passkey coordination and offer isolation contracts')
+print('Passed device-specific Enable label, primary styling, duplicate-tap guard and verify-before-dismiss wiring contracts')
