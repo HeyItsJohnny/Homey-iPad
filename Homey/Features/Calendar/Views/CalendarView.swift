@@ -6,6 +6,7 @@ struct CalendarView: View {
     @EnvironmentObject private var authenticationService: AuthenticationService
     @EnvironmentObject private var homeService: HomeService
     @EnvironmentObject private var googleCalendars: GoogleCalendarStore
+    @EnvironmentObject private var appleCalendars: AppleCalendarLibrary
     @StateObject private var viewModel = CalendarViewModel()
     @State private var googleDetail: CalendarEvent?
     @State private var editorPresentation: CalendarEditorPresentation?
@@ -40,6 +41,9 @@ struct CalendarView: View {
                             .transition(.opacity)
                     }
 
+                    if let error = appleCalendars.errorMessage {
+                        Text(error).font(.callout).foregroundStyle(HomeyTheme.danger)
+                    }
                     if selectedHome == nil {
                         missingHomeCard
                     } else if let errorMessage = viewModel.errorMessage, viewModel.events.isEmpty {
@@ -103,7 +107,7 @@ struct CalendarView: View {
                 await viewModel.reloadAfterExternalCalendarChange(reason: reason)
             }
         }
-        .sheet(item: $googleDetail) { GoogleCalendarEventDetailView(event: $0) }
+        .sheet(item: $googleDetail) { ExternalCalendarEventDetailView(event: $0) }
         .sheet(item: $editorPresentation) { presentation in
             EventEditorView(
                 mode: presentation.mode,
@@ -575,7 +579,7 @@ struct CalendarView: View {
     }
 
     private func presentEditEditor(for event: CalendarEvent) {
-        if event.isGoogleEvent { googleDetail = event; return }
+        if event.isExternalEvent { googleDetail = event; return }
         successMessage = nil
         Task {
             await presentEditEditorAfterChoreLinkCheck(for: event)
@@ -1097,7 +1101,7 @@ private struct CalendarEventPill: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    if event.isGoogleEvent { Text("Google Calendar").font(.caption2).foregroundStyle(HomeyTheme.success) }
+                    if let provider = event.externalProviderName { Text(provider).font(.caption2).foregroundStyle(HomeyTheme.success) }
                     Text(title)
                         .font(style == .month ? .caption2.weight(.bold) : .caption.weight(.bold))
                         .foregroundStyle(HomeyTheme.textPrimary)
@@ -1345,6 +1349,7 @@ private struct AgendaEventRow: View {
                     }
                 }
 
+                ExternalCalendarSourceLabel(event: event)
                 Text(timeText)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(HomeyTheme.textSecondary)

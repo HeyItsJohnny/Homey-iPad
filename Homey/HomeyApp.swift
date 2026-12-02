@@ -6,6 +6,7 @@
 //
 
 import Auth
+import EventKit
 import SwiftUI
 import SwiftData
 
@@ -16,6 +17,7 @@ struct HomeyApp: App {
     @StateObject private var passwordRecovery = PasswordRecoveryService(auth: SupabasePasswordRecoveryAuth())
     @StateObject private var homeService = HomeService()
     @StateObject private var calendarOAuth: GoogleCalendarOAuthCoordinator
+    @StateObject private var appleCalendars = AppleCalendarLibrary.shared
     @StateObject private var googleCalendars = GoogleCalendarStore.shared
     @Environment(\.scenePhase) private var scenePhase
     private let calendarBrowser: GoogleCalendarWebSession
@@ -26,6 +28,8 @@ struct HomeyApp: App {
         let calendarOAuth = GoogleCalendarOAuthCoordinator(backend: SupabaseGoogleCalendarBackend(), browser: browser)
         calendarOAuth.onConnected = { await GoogleCalendarStore.shared.refresh(discover: true) }
         _calendarOAuth = StateObject(wrappedValue: calendarOAuth)
+        AppleCalendarLibrary.shared.observe(changes: .EKEventStoreChanged,
+            foreground: UIApplication.willEnterForegroundNotification, background: UIApplication.didEnterBackgroundNotification)
         let deviceUnlock = DeviceUnlockService()
         _deviceUnlock = StateObject(wrappedValue: deviceUnlock)
         _authenticationService = StateObject(wrappedValue: AuthenticationService(deviceUnlock: deviceUnlock))
@@ -54,6 +58,11 @@ struct HomeyApp: App {
                                   timezone: homeService.selectedHome()?.timezone)
     }
 
+    private func configureAppleCalendars() {
+        appleCalendars.configure(user: deviceUnlock.isLocked ? nil : calendarOAuthUserID,
+                                 home: homeService.selectedHomeID)
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -66,8 +75,10 @@ struct HomeyApp: App {
                 .environmentObject(passwordRecovery)
                 .environmentObject(calendarOAuth)
                 .environmentObject(googleCalendars)
+                .environmentObject(appleCalendars)
                 .background(GoogleCalendarWindowReader(browser: calendarBrowser).frame(width: 0, height: 0))
-                .onChange(of: homeService.selectedHomeID) { configureGoogleCalendars() }
+                .onChange(of: homeService.selectedHomeID) { configureGoogleCalendars(); configureAppleCalendars() }
+                .onChange(of: deviceUnlock.isLocked) { configureAppleCalendars() }
                 .onChange(of: homeService.selectedHome()?.timezone) { configureGoogleCalendars() }
                 .onChange(of: scenePhase) { _, phase in
                     googleCalendars.setForeground(phase == .active)
@@ -75,6 +86,7 @@ struct HomeyApp: App {
                 .onChange(of: calendarOAuthUserID, initial: true) {
                     calendarOAuth.setAuthenticatedUser(calendarOAuthUserID)
                     configureGoogleCalendars()
+                    configureAppleCalendars()
                 }
                 .onOpenURL { url in
                     if NativeGoogleSignIn.handle(url) {

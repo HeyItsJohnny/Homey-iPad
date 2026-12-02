@@ -26,7 +26,7 @@ struct RootView: View {
         .task {
             await authenticationService.restoreSession()
         }
-        .modifier(BiometricSetupOfferPresentation(readyAccountID: biometricOfferReadyAccountID))
+        .modifier(SecuritySetupOfferPresentation(readyAccountID: securityOfferReadyAccountID))
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, authenticationService.authenticationState == .emailVerificationRequired,
                authenticationService.session != nil {
@@ -52,10 +52,11 @@ struct RootView: View {
         }
     }
 
-    private var biometricOfferReadyAccountID: UUID? {
+    private var securityOfferReadyAccountID: UUID? {
         guard !passwordRecovery.state.isPresented,
               authenticationService.authenticationState == .authenticated,
-              !authenticationService.isLoading,
+              // Registration temporarily marks auth busy without leaving this account.
+              (!authenticationService.isLoading || authenticationService.isPasskeyOperationInProgress),
               let session = authenticationService.session, !session.isExpired,
               let user = authenticationService.currentUser, user.id == session.user.id,
               user.isComplete, loadedHomeUserID == user.id,
@@ -117,18 +118,6 @@ struct RootView: View {
                 HomeOnboardingView()
             } else {
                 HomeyMainView()
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            // Keep household onboarding/invitations uninterrupted. This offer is
-            // separate from the dashboard and never starts native UI automatically.
-            if authenticationService.shouldOfferPasskeySetup,
-               deviceUnlock.automaticOfferAccountID == nil,
-               !homeService.isLoading,
-               loadedHomeUserID == authenticationService.currentUser?.id,
-               homeService.selectedHomeID != nil,
-               !homeService.homes.isEmpty {
-                PasskeySetupOfferView()
             }
         }
         .task(id: authenticationService.currentUser?.id) {

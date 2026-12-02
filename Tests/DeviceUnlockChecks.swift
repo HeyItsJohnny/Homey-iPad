@@ -260,6 +260,67 @@ struct DeviceUnlockChecks {
         check(faceEnrollment?.kind == .faceID && faceEnrollment?.needsSystemEnrollment == true,
               "unenrolled Face ID uses device-specific explanation")
         LAContext.biometricError = nil
+        // Unified offer eligibility and persistence use the actual shared gate.
+        let securityDefaults = UserDefaults(suiteName: suite + ".security")!
+        defer { securityDefaults.removePersistentDomain(forName: suite + ".security") }
+        let securityUser = UUID()
+        let security = DeviceUnlockService(defaults: securityDefaults)
+        security.bindAccount(securityUser)
+        check(security.claimAutomaticSecurityOffer(for: securityUser, passkeyNeedsSetup: true),
+              "neither configured: unified offer claimed")
+        check(security.automaticBiometricOption(for: securityUser)?.kind == .faceID,
+              "biometric option remains independent of passkey eligibility")
+        check(!security.claimAutomaticSecurityOffer(for: securityUser, passkeyNeedsSetup: true),
+              "multiple windows cannot duplicate unified offer")
+        LAContext.outcome = .failure(MockAuthenticationError.cancelled)
+        await security.enableAutomaticBiometricOffer(for: securityUser)
+        check(!security.isEnabled, "unified biometric cancellation leaves gate disabled")
+        LAContext.outcome = .success(true)
+        await security.enableAutomaticBiometricOffer(for: securityUser)
+        check(security.isEnabled && security.automaticOfferAccountID == securityUser,
+              "biometric success keeps unified sheet available for passkey")
+        security.finishAutomaticBiometricOffer(for: securityUser)
+        let onlyBiometrics = DeviceUnlockService(defaults: securityDefaults)
+        onlyBiometrics.bindAccount(securityUser)
+        check(!onlyBiometrics.claimAutomaticSecurityOffer(for: securityUser, passkeyNeedsSetup: true),
+              "locked restored session cannot show setup")
+        await onlyBiometrics.unlock(using: auth)
+        check(!onlyBiometrics.claimAutomaticSecurityOffer(for: securityUser, passkeyNeedsSetup: false),
+              "both already configured: no offer")
+        check(onlyBiometrics.claimAutomaticSecurityOffer(for: securityUser, passkeyNeedsSetup: true),
+              "biometrics already enabled: passkey can still be offered")
+        check(onlyBiometrics.automaticBiometricOption(for: securityUser) == nil,
+              "configured biometrics hidden from new offer")
+        onlyBiometrics.dismissAutomaticSecurityOffer(for: securityUser)
+        onlyBiometrics.finishAutomaticBiometricOffer(for: securityUser)
+        onlyBiometrics.reset(); onlyBiometrics.bindAccount(securityUser)
+        let dismissedSecurity = DeviceUnlockService(defaults: securityDefaults)
+        dismissedSecurity.bindAccount(securityUser)
+        check(!dismissedSecurity.claimAutomaticSecurityOffer(for: securityUser, passkeyNeedsSetup: true),
+              "unified Not Now survives new instance and logout/login")
+        dismissedSecurity.bindAccount(UUID())
+        check(!dismissedSecurity.claimAutomaticSecurityOffer(for: securityUser, passkeyNeedsSetup: true),
+              "stale account cannot claim unified presentation")
+        let otherSecurityUser = UUID()
+        dismissedSecurity.bindAccount(otherSecurityUser)
+        check(dismissedSecurity.claimAutomaticSecurityOffer(for: otherSecurityUser, passkeyNeedsSetup: false),
+              "passkey already registered: biometric-only offer for another user")
+        dismissedSecurity.finishAutomaticBiometricOffer(for: otherSecurityUser)
+        let retrySecurity = DeviceUnlockService(defaults: securityDefaults)
+        retrySecurity.bindAccount(otherSecurityUser)
+        check(retrySecurity.claimAutomaticSecurityOffer(for: otherSecurityUser, passkeyNeedsSetup: false),
+              "nonintentional dismissal does not permanently consume offer")
+        LAContext.testBiometry = .none
+        let noBiometrics = DeviceUnlockService(defaults: securityDefaults)
+        let passkeyOnlyUser = UUID()
+        noBiometrics.bindAccount(passkeyOnlyUser)
+        check(!noBiometrics.claimAutomaticSecurityOffer(for: passkeyOnlyUser, passkeyNeedsSetup: false),
+              "no hardware and configured passkey: no offer")
+        check(noBiometrics.claimAutomaticSecurityOffer(for: passkeyOnlyUser, passkeyNeedsSetup: true),
+              "no biometric hardware still permits passkey offer")
+        check(noBiometrics.automaticBiometricOption(for: passkeyOnlyUser) == nil,
+              "unsupported biometric section hidden")
+        LAContext.testBiometry = .faceID
         print("Passed \(count) actual DeviceUnlockService checks with mocked auth and biometric boundaries")
     }
 }

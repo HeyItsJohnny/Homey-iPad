@@ -633,6 +633,8 @@ struct UpcomingEventsCard: View {
     var isLoading = false
     var onOpenCalendar: (Date?) -> Void = { _ in }
 
+    @State private var externalDetail: CalendarEvent?
+
     var body: some View {
         DashboardSectionCard(title: "Upcoming", actionTitle: "View Calendar", action: {
             onOpenCalendar(nil)
@@ -648,7 +650,8 @@ struct UpcomingEventsCard: View {
                 } else {
                     ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
                         Button {
-                            onOpenCalendar(event.occurrenceStartsAt)
+                            if event.isExternalEvent { externalDetail = event }
+                            else { onOpenCalendar(event.occurrenceStartsAt) }
                         } label: {
                             UpcomingEventRow(event: event, categories: categories)
                         }
@@ -668,6 +671,7 @@ struct UpcomingEventsCard: View {
                 }
             }
         }
+        .sheet(item: $externalDetail) { ExternalCalendarEventDetailView(event: $0) }
     }
 }
 
@@ -692,6 +696,7 @@ private struct UpcomingEventRow: View {
                     .foregroundStyle(HomeyTheme.textPrimary)
                     .lineLimit(1)
 
+                ExternalCalendarSourceLabel(event: event)
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(HomeyTheme.textSecondary)

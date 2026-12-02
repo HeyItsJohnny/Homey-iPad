@@ -65,8 +65,7 @@ struct MyAccountView: View {
                         loadingCard
                     } else {
                         profileCard
-                        AccountPasskeySettingsView()
-                        DeviceUnlockSettingsView()
+                        SignInSecuritySettingsView()
                         invitationsCard
                     }
                 }

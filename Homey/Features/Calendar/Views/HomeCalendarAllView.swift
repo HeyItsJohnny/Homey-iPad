@@ -323,7 +323,7 @@ private struct HomeAllTimelineRow: View {
             .background(HomeyTheme.backgroundPrimary.opacity(0.42), in: RoundedRectangle(cornerRadius: HomeyRadius.button, style: .continuous))
         }
         .buttonStyle(.plain)
-        .sheet(item: $googleDetail) { GoogleCalendarEventDetailView(event: $0) }
+        .sheet(item: $googleDetail) { ExternalCalendarEventDetailView(event: $0) }
     }
 
     private var thumbnail: some View {
@@ -384,7 +384,7 @@ private struct HomeAllTimelineRow: View {
         case .meal(let plannedMeal):
             onOpenMeal(plannedMeal)
         case .calendarEvent(let event):
-            if event.isGoogleEvent { googleDetail = event } else { onOpenCalendar() }
+            if event.isExternalEvent { googleDetail = event } else { onOpenCalendar() }
         }
     }
 

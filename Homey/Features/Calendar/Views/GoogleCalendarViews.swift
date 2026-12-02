@@ -107,69 +107,9 @@ struct GoogleCalendarSettingsView: View {
     }
 }
 
-struct GoogleCalendarStatusBadge: View {
-    let text: String
-    var connected = false
-    var intermediate = false
-    private var color: Color { connected ? HomeyTheme.success : (intermediate ? HomeyTheme.textSecondary : HomeyTheme.danger) }
-    var body: some View {
-        Text(text).font(.caption.weight(.semibold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-struct GoogleCalendarSyncIcon: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let activity: GoogleCalendarActivity
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !activity.pending)) { context in
-            Image(systemName: symbol)
-                .foregroundStyle(activity == .failed ? HomeyTheme.danger : HomeyTheme.success)
-                .rotationEffect(.degrees(!reduceMotion && activity == .syncing ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4 * 360 : 0))
-                .opacity(!reduceMotion && (activity == .waiting || activity == .saving) ? 0.65 + 0.35 * sin(context.date.timeIntervalSinceReferenceDate * 3) : 1)
-                .frame(width: 28, height: 28)
-        }
-        .accessibilityLabel(activity.rawValue)
-    }
-    private var symbol: String {
-        switch activity {
-        case .completed: "checkmark.circle"
-        case .failed: "exclamationmark.circle"
-        case .cooldown: "clock"
-        default: "arrow.triangle.2.circlepath"
-        }
-    }
-}
-
-struct GoogleCalendarSyncProgress: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let activity: GoogleCalendarActivity
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !activity.pending)) { context in
-                GeometryReader { geometry in
-                    let width = geometry.size.width
-                    Capsule().fill(HomeyTheme.success.opacity(0.12))
-                    Capsule().fill(HomeyTheme.success)
-                        .frame(width: activity.pending ? width * 0.28 : (activity == .completed ? width : 0))
-                        .offset(x: activity.pending && !reduceMotion
-                            ? (width * 0.72) * (0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 2)) : 0)
-                }
-            }
-            .frame(height: 4)
-            .accessibilityHidden(true)
-            Text(activity.rawValue).font(.caption).foregroundStyle(HomeyTheme.textSecondary)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Google Calendar synchronization")
-        .accessibilityValue(activity.rawValue)
-    }
-}
-
 /// Anchored popover supports independently animated, accessible account actions.
 struct GoogleCalendarMenuButton: View {
+    @EnvironmentObject private var appleCalendars: AppleCalendarLibrary
     @EnvironmentObject private var store: GoogleCalendarStore
     @State private var showing = false
     var body: some View {
@@ -181,25 +121,21 @@ struct GoogleCalendarMenuButton: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Google Calendar").font(.headline).padding(.bottom, 6)
-                    if store.accounts.isEmpty {
-                        Text(store.hasLoaded ? "Not Connected" : "Loading connections…").foregroundStyle(HomeyTheme.textSecondary)
+                    ForEach(store.enabledCalendars) { calendar in
+                        GoogleCalendarMenuRow(calendar: calendar, store: store)
                     }
-                    ForEach(store.accounts.filter(\.connected)) { account in
-                        Button { store.sync(connection: account.id) } label: {
-                            HStack(spacing: 16) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(account.heading).foregroundStyle(HomeyTheme.textPrimary)
-                                    Text(store.accountActivity(account.id).rawValue).font(.caption).foregroundStyle(HomeyTheme.textSecondary)
-                                }
-                                Spacer(minLength: 8)
-                                GoogleCalendarSyncIcon(activity: store.accountActivity(account.id))
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!store.canSync(connection: account.id))
-                        .accessibilityLabel("Sync \(account.heading)")
+                    if store.enabledCalendars.isEmpty {
+                        Text(store.hasLoaded ? "No calendars enabled." : "Loading calendars…")
+                            .font(.subheadline).foregroundStyle(HomeyTheme.textSecondary)
+                    }
+                    Divider().padding(.vertical, 6)
+                    Text("Apple Calendar").font(.headline).padding(.bottom, 6)
+                    ForEach(appleCalendars.enabledCalendars) { calendar in
+                        AppleCalendarMenuRow(calendar: calendar, model: appleCalendars)
+                    }
+                    if appleCalendars.enabledCalendars.isEmpty {
+                        Text(appleCalendars.isDiscovering ? "Loading calendars…" : "No calendars enabled.")
+                            .font(.subheadline).foregroundStyle(HomeyTheme.textSecondary)
                     }
                     if let error = store.errorMessage { Text(error).font(.caption).foregroundStyle(HomeyTheme.danger) }
                 }
@@ -207,7 +143,11 @@ struct GoogleCalendarMenuButton: View {
             }
             .frame(idealWidth: 360, maxHeight: 480)
             .presentationCompactAdaptation(.popover)
-            .task { await store.refresh(discover: false) }
+            .task {
+                async let google: Void = store.refreshConnectionStatus()
+                async let apple: Void = appleCalendars.discover(refreshEvents: false)
+                _ = await (google, apple)
+            }
         }
     }
 }

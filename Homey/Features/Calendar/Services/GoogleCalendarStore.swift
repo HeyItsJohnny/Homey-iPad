@@ -25,6 +25,7 @@ extension Notification.Name {
     private var saving = Set<UUID>()
     private var syncing = Set<UUID>()
     private var accountOperations = Set<UUID>()
+    @Published private var sourceOperations = Set<UUID>()
     private var pending: [UUID: Date] = [:]
     private var localFailures: [UUID: Date] = [:]
     private var pendingChecks: [UUID: Int] = [:]
@@ -52,7 +53,7 @@ extension Notification.Name {
         observation?.cancel(); observation = nil
         for task in operations.values { task.cancel() }; operations = [:]
         accounts = []; sources = [:]; statuses = [:]; activities = [:]
-        saving = []; syncing = []; accountOperations = []; pending = [:]; selectionRevisions = [:]
+        saving = []; syncing = []; accountOperations = []; sourceOperations = []; pending = [:]; selectionRevisions = [:]
         localFailures = [:]; pendingChecks = [:]; completedAt = [:]; blockedSources = []; observing = false
         hasLoaded = false; isRefreshing = false; errorMessage = nil; eventErrorMessage = nil
         userID = user; homeID = home
@@ -160,6 +161,13 @@ extension Notification.Name {
                 projectionChanged = true
             }
         }
+        for connection in sources.keys {
+            sources[connection] = sources[connection]?.map { source in
+                var source = source
+                if let state = states[source.id] { source.selected = state.selected }
+                return source
+            }
+        }
         if projectionChanged { changed() }
     }
     func observeStatuses() async {
@@ -181,13 +189,6 @@ extension Notification.Name {
             accounts = accounts.map { account in
                 guard let id = sources[account.id]?.first?.id, let state = next[id] else { return account }
                 return GoogleCalendarAccount(connection_id: account.id, account_email: account.account_email, status: state.connection_status)
-            }
-            for connection in sources.keys {
-                sources[connection] = sources[connection]?.map { source in
-                    var source = source
-                    if let state = next[source.id] { source.selected = state.selected }
-                    return source
-                }
             }
         } catch {
             if valid(token, user), stateRevision == stateToken {
@@ -238,6 +239,55 @@ extension Notification.Name {
             }
         }
     }
+    var enabledCalendars: [GoogleCalendarMenuCalendar] {
+        guard userID != nil, hasLoaded else { return [] }
+        var seen = Set<String>()
+        return accounts.filter(\.connected).flatMap { account in
+            (sources[account.id] ?? []).filter { source in
+                let status = statuses[source.id]
+                return (status?.selected ?? source.selected) && source.available
+                    && (status?.source_status ?? source.status) == "available"
+                    && (status?.connection_status ?? account.status) == "active"
+            }.map { GoogleCalendarMenuCalendar(connectionID: account.id, accountHeading: account.heading, source: $0) }
+        }.filter { seen.insert($0.id).inserted }
+    }
+
+    func menuSubtitle(for calendar: GoogleCalendarMenuCalendar) -> String? {
+        let duplicates = enabledCalendars.filter { $0.source.title.localizedCaseInsensitiveCompare(calendar.source.title) == .orderedSame }
+        guard duplicates.count > 1 else { return nil }
+        if duplicates.filter({ $0.connectionID == calendar.connectionID }).count > 1 {
+            return "\(calendar.accountHeading) · \(calendar.source.id.uuidString.suffix(6))"
+        }
+        return calendar.accountHeading
+    }
+
+    func sourceActivity(_ source: UUID) -> GoogleCalendarActivity {
+        activities[source] ?? statuses[source]?.activity ?? .unknown
+    }
+
+    func completionDate(for source: UUID) -> Date? { completedAt[source] }
+
+    func canSync(source: UUID, connection: UUID) -> Bool {
+        !isRefreshing && !accountOperations.contains(connection) && !sourceOperations.contains(source)
+            && !saving.contains(source) && !syncing.contains(source) && pending[source] == nil
+            && enabledCalendars.contains { $0.connectionID == connection && $0.source.id == source }
+            && statuses[source]?.eligible(at: .now) == true
+    }
+
+    /// Exact-source entry point; all backend preflight/lease/cooldown/publication logic stays shared.
+    func sync(source: UUID, connection: UUID) {
+        guard canSync(source: source, connection: connection), let user = userID else { return }
+        let token = revision, operationID = UUID()
+        sourceOperations.insert(source)
+        operations[operationID] = Task {
+            defer {
+                if revision == token { sourceOperations.remove(source); operations[operationID] = nil }
+            }
+            await synchronize(source: source, connection: connection, user: user, token: token,
+                              selection: selectionRevisions[source])
+        }
+    }
+
     func canSync(connection: UUID) -> Bool {
         guard !isRefreshing, !accountOperations.contains(connection), accounts.contains(where: { $0.id == connection && $0.connected }) else { return false }
         return sources[connection]?.contains { source in

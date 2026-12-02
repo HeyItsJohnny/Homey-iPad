@@ -17,16 +17,18 @@ backend = source('Homey/Features/Calendar/Services/SupabaseGoogleCalendarBackend
 for route in ['oauth/begin', 'oauth/complete', 'calendar/connections', 'calendar/calendars', 'calendar/selection', 'calendar/status', 'calendar/sync', 'calendar/disconnect', 'gcal_get_events']:
     assert route in backend, route
 assert 'let return_target = "ipad"' in backend and '.uuidString.lowercased()' in backend
-view = source('Homey/Features/Calendar/Views/GoogleCalendarViews.swift')
+view = source('Homey/Features/Calendar/Views/GoogleCalendarViews.swift') + source('Homey/Features/Calendar/Views/ExternalCalendarComponents.swift')
 assert view.index('Button("Refresh Connection Status"') < view.index('Button("Sync Calendars"') < view.index('Button("Refresh Calendars"')
 for forbidden in ['Accounts and Sync', 'Manage Calendars and Sync', 'Your Google Calendars', 'publication count', 'Sync Now']:
     assert forbidden not in view
 assert 'GoogleCalendarEventDetailView' in view
 assert 'accessibilityReduceMotion' in view and 'TimelineView' in view
+assert 'ForEach(store.enabledCalendars)' in view
+assert 'ForEach(appleCalendars.enabledCalendars)' in view
 hub = source('Homey/Features/Calendar/Views/CalendarHomeHubView.swift')
-assert 'GoogleCalendarMenuButton()' in hub and 'if event.isGoogleEvent { GoogleCalendarEventDetailView' in hub
-assert 'if event.isGoogleEvent { googleDetail = event; return }' in source('Homey/Features/Calendar/Views/CalendarView.swift')
-assert 'if let event = mode.event, event.isGoogleEvent' in source('Homey/Features/Calendar/Views/EventEditorView.swift')
+assert 'GoogleCalendarMenuButton()' in hub and 'if event.isExternalEvent { ExternalCalendarEventDetailView' in hub
+assert 'if event.isExternalEvent { googleDetail = event; return }' in source('Homey/Features/Calendar/Views/CalendarView.swift')
+assert 'if let event = mode.event, event.isExternalEvent' in source('Homey/Features/Calendar/Views/EventEditorView.swift')
 for path in ['Models/GoogleCalendarOAuth.swift', 'Services/GoogleCalendarStore.swift', 'Services/SupabaseGoogleCalendarBackend.swift']:
     content = source('Homey/Features/Calendar/' + path)
     assert all(token not in content for token in ['print(', 'debugPrint(', 'Logger(', 'UserDefaults', 'service_role'])

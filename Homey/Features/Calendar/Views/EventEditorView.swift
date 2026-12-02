@@ -99,7 +99,7 @@ struct EventEditorView: View {
 
     var body: some View {
         Group {
-            if let event = mode.event, event.isGoogleEvent { GoogleCalendarEventDetailView(event: event) }
+            if let event = mode.event, event.isExternalEvent { ExternalCalendarEventDetailView(event: event) }
             else { nativeEditor }
         }
     }

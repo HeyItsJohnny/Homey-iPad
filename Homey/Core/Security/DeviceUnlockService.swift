@@ -145,6 +145,42 @@ final class DeviceUnlockService: ObservableObject {
         return BiometricSetupOffer(accountID: id, kind: kind, needsSystemEnrollment: needsEnrollment)
     }
 
+    /// Shared, device-local presentation claim; enrollment remains in the existing services.
+    func claimAutomaticSecurityOffer(for id: UUID, passkeyNeedsSetup: Bool) -> Bool {
+        guard accountID == id, !(isEnabled && isLocked), !isAuthenticating,
+              !isAccountAuthenticationInProgress, sceneIsActive,
+              automaticOfferAccountID == nil, !offeredAccountIDs.contains(id),
+              !defaults.bool(forKey: securityOfferDismissalKey(for: id)) else { return false }
+        refreshAvailability()
+        guard automaticBiometricOption(for: id) != nil || passkeyNeedsSetup else { return false }
+        offeredAccountIDs.insert(id)
+        automaticOfferAccountID = id
+        errorMessage = nil
+        return true
+    }
+
+    func automaticBiometricOption(for id: UUID) -> BiometricSetupOffer? {
+        guard accountID == id, !isEnabled,
+              !defaults.bool(forKey: automaticOfferDismissalKey(for: id)) else { return nil }
+        switch biometricSetupAvailability {
+        case .available(let kind):
+            return BiometricSetupOffer(accountID: id, kind: kind, needsSystemEnrollment: false)
+        case .notEnrolled(let kind):
+            return BiometricSetupOffer(accountID: id, kind: kind, needsSystemEnrollment: true)
+        case .temporarilyUnavailable, .unsupported:
+            return nil
+        }
+    }
+
+    func dismissAutomaticSecurityOffer(for id: UUID) {
+        guard accountID == id, automaticOfferAccountID == id else { return }
+        defaults.set(true, forKey: securityOfferDismissalKey(for: id))
+    }
+
+    private func securityOfferDismissalKey(for id: UUID) -> String {
+        "homey.securitySetupOfferDismissed.\(id.uuidString)"
+    }
+
     func dismissAutomaticBiometricOffer(for id: UUID) {
         guard accountID == id, automaticOfferAccountID == id else { return }
         defaults.set(true, forKey: automaticOfferDismissalKey(for: id))

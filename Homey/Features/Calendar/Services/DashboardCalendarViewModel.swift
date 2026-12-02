@@ -16,10 +16,16 @@ final class DashboardCalendarViewModel: ObservableObject {
     private var realtimeSubscription: CalendarRealtimeSubscription?
     private var loadGeneration = 0
     private let calendar: Calendar
+    private var appleObservation: AnyCancellable?
+    private var nativeToday: [CalendarEvent] = []
+    private var nativeUpcoming: [CalendarEvent] = []
+    private var projectionDate = Date()
 
     init(calendarService: CalendarService? = nil, calendar: Calendar = .autoupdatingCurrent) {
         self.calendarService = calendarService ?? CalendarService(calendar: calendar)
         self.calendar = calendar
+        appleObservation = NotificationCenter.default.publisher(for: .appleCalendarProjectionChanged)
+            .sink { [weak self] _ in self?.refreshAppleProjection() }
     }
 
     func load(homeId: UUID?) {
@@ -42,6 +48,8 @@ final class DashboardCalendarViewModel: ObservableObject {
     }
 
     func reload() {
+        nativeToday.removeAll(where: \.isGoogleEvent)
+        nativeUpcoming.removeAll(where: \.isGoogleEvent)
         upcomingEvents.removeAll(where: \.isGoogleEvent)
         load(homeId: activeHomeId)
     }
@@ -81,7 +89,7 @@ final class DashboardCalendarViewModel: ObservableObject {
         do {
             let now = Date()
             async let todayEvents = calendarService.fetchEventsForDay(homeId: homeId, date: now)
-            async let upcoming = calendarService.fetchUpcomingEvents(homeId: homeId, from: now, limit: 3)
+            async let upcoming = calendarService.fetchUpcomingEvents(homeId: homeId, from: now, limit: Int.max)
             async let loadedCategories = calendarService.fetchCategories(homeId: homeId)
 
             let loadedTodayEvents = try await todayEvents
@@ -92,10 +100,10 @@ final class DashboardCalendarViewModel: ObservableObject {
                 return
             }
 
-            eventsTodayCount = loadedTodayEvents
-                .filter { $0.overlapsDay(now, calendar: calendar) }
-                .count
-            upcomingEvents = loadedUpcomingEvents
+            projectionDate = now
+            nativeToday = loadedTodayEvents.filter { !$0.isAppleEvent }
+            nativeUpcoming = loadedUpcomingEvents.filter { !$0.isAppleEvent }
+            refreshAppleProjection()
             categories = resolvedCategories
         } catch is CancellationError {
             return
@@ -105,9 +113,24 @@ final class DashboardCalendarViewModel: ObservableObject {
             }
 
             errorMessage = error.localizedDescription
-            eventsTodayCount = 0
-            upcomingEvents = []
+            nativeToday = []; nativeUpcoming = []
+            projectionDate = .now
+            refreshAppleProjection()
         }
+    }
+
+    private func refreshAppleProjection() {
+        var homeCalendar = calendar
+        if let zone = GoogleCalendarStore.shared.homeTimezone { homeCalendar.timeZone = zone }
+        let day = homeCalendar.startOfDay(for: projectionDate)
+        guard let dayEnd = homeCalendar.date(byAdding: .day, value: 1, to: day),
+              let upcomingEnd = homeCalendar.date(byAdding: .day, value: 90, to: projectionDate) else { return }
+        let today = AppleCalendarLibrary.shared.replacingAppleEvents(in: nativeToday, homeID: activeHomeId,
+            start: day, end: dayEnd, calendar: homeCalendar)
+        eventsTodayCount = Set(today.filter { $0.overlapsDay(projectionDate, calendar: homeCalendar) }.map(\.id)).count
+        upcomingEvents = Array(AppleCalendarLibrary.shared.replacingAppleEvents(in: nativeUpcoming, homeID: activeHomeId,
+            start: projectionDate, end: upcomingEnd, calendar: homeCalendar)
+            .filter { $0.occurrenceEndsAt > projectionDate }.sortedForCalendarDisplay().prefix(3))
     }
 
     private func startRealtimeUpdates(homeId: UUID) async {
@@ -149,6 +172,7 @@ final class DashboardCalendarViewModel: ObservableObject {
 
     private func clearCalendarData() {
         loadGeneration += 1
+        nativeToday = []; nativeUpcoming = []
         eventsTodayCount = 0
         upcomingEvents = []
         categories = []

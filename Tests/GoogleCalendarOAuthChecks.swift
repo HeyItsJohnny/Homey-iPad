@@ -2,6 +2,10 @@ import Foundation
 
 @MainActor final class CalendarFixtureBackend: GoogleCalendarBackend {
     let connection = UUID(), otherConnection = UUID(), sourceID = UUID(), otherSourceID = UUID()
+    let extraSourceID = UUID()
+    var includeExtraCalendar = false, extraSelected = false
+    var metadataSelected: Bool?
+    var primaryConnected = true, otherConnected = true
     let attempt = UUID(), proof = String(repeating: "p", count: 43)
     var selected = false, otherSelected = true
     var published: Date?, lease = false, cooldown: Date?, errorCode: String?
@@ -29,26 +33,43 @@ import Foundation
     }
     func accounts(user: UUID) async throws -> [GoogleCalendarAccount] {
         if accountsFail { throw GoogleCalendarError.unavailable }
-        return [GoogleCalendarAccount(connection_id: connection, account_email: "one@example.test", status: "active"),
-                GoogleCalendarAccount(connection_id: otherConnection, account_email: "two@example.test", status: "active")]
+        return [GoogleCalendarAccount(connection_id: connection, account_email: "one@example.test", status: primaryConnected ? "active" : "disconnected"),
+                GoogleCalendarAccount(connection_id: otherConnection, account_email: "two@example.test", status: otherConnected ? "active" : "disconnected")]
     }
     func source(_ other: Bool = false) -> GoogleCalendarSource {
-        GoogleCalendarSource(source_id: other ? otherSourceID : sourceID, summary: "Fixture calendar", timezone: "America/Los_Angeles", access_role: "reader", selected: other ? otherSelected : selected, status: "available", shared_home_ids: [])
+        GoogleCalendarSource(source_id: other ? otherSourceID : sourceID, summary: "Fixture calendar", timezone: "America/Los_Angeles", access_role: "reader", selected: other ? otherSelected : (metadataSelected ?? selected), status: "available", shared_home_ids: [])
     }
     func sources(connection: UUID, discover: Bool, user: UUID) async throws -> [GoogleCalendarSource] {
-        if discover { discoveries += 1 }; return [source(connection == otherConnection)]
+        if discover { discoveries += 1 }
+        var result = [source(connection == otherConnection)]
+        if includeExtraCalendar && connection == self.connection {
+            result.append(GoogleCalendarSource(source_id: extraSourceID, summary: "Fixture calendar", timezone: "UTC",
+                access_role: "reader", selected: extraSelected, status: "available", shared_home_ids: []))
+        }
+        return result
     }
     func state(_ other: Bool = false) -> GoogleCalendarSyncStatus {
         GoogleCalendarSyncStatus(source_id: other ? otherSourceID : sourceID, selected: other ? otherSelected : selected,
-            connection_status: "active", source_status: "available", syncing: lease,
+            connection_status: (other ? otherConnected : primaryConnected) ? "active" : "disconnected", source_status: "available", syncing: lease,
             last_success_at: published?.ISO8601Format(), next_attempt_at: cooldown?.ISO8601Format(), error_code: errorCode,
             projection_visible: published != nil, sync_state: lease ? "syncing" : (published == nil ? "loading" : "fresh"), is_stale: published == nil)
     }
-    func statuses(connection: UUID, user: UUID) async throws -> [GoogleCalendarSyncStatus] { [state(connection == otherConnection)] }
+    func statuses(connection: UUID, user: UUID) async throws -> [GoogleCalendarSyncStatus] {
+        var result = [state(connection == otherConnection)]
+        if includeExtraCalendar && connection == self.connection {
+            result.append(GoogleCalendarSyncStatus(source_id: extraSourceID, selected: extraSelected,
+                connection_status: primaryConnected ? "active" : "disconnected", source_status: "available", syncing: lease,
+                last_success_at: published?.ISO8601Format(), next_attempt_at: cooldown?.ISO8601Format(), error_code: errorCode,
+                projection_visible: published != nil, sync_state: "fresh", is_stale: false))
+        }
+        return result
+    }
     func select(source: UUID, selected: Bool, user: UUID) async throws {
         selections += 1; onSelect?()
         if selectFails { throw GoogleCalendarError.unavailable }
-        if source == sourceID { self.selected = selected } else { otherSelected = selected }
+        if source == sourceID { self.selected = selected }
+        else if source == extraSourceID { extraSelected = selected }
+        else { otherSelected = selected }
     }
     func sync(connection: UUID, source: UUID, user: UUID) async throws -> GoogleCalendarSyncResult {
         syncCalls.append((connection, source))
@@ -206,8 +227,74 @@ import Foundation
         do { _ = try await stale.value; preconditionFailure("Stale Home response published") } catch is CancellationError {}
         store.configure(user: nil, home: nil)
         precondition(store.accounts.isEmpty && store.sources.isEmpty && store.statuses.isEmpty)
+        await menuChecks()
         print("PASS: OAuth consent/replay/cancellation/expiry/user ownership, existing/multiple accounts, discovery, private selection, automatic sync, deselection, scoped manual sync, duplicate taps, retry/cooldown/lease/queued publication, snapshot pagination/restart, Busy redaction, all-day DST, namespaced recurring identity, stale Home/user reset")
     }
+    @MainActor static func menuChecks() async {
+        let backend = CalendarFixtureBackend()
+        backend.includeExtraCalendar = true; backend.selected = true; backend.otherSelected = false
+        backend.published = Date.now.addingTimeInterval(-60)
+        let user = UUID(), home = UUID()
+        let store = GoogleCalendarStore(backend: backend)
+        store.configure(user: user, home: home); store.setForeground(false)
+        await until { store.hasLoaded && !store.isRefreshing }
+        precondition(store.enabledCalendars.count == 1 && store.menuSubtitle(for: store.enabledCalendars[0]) == nil,
+                     "One selected Google calendar appears without an account subtitle")
+        backend.otherSelected = true; await store.observeStatuses()
+        precondition(Set(store.enabledCalendars.map { $0.source.id }) == [backend.sourceID, backend.otherSourceID],
+                     "Google menu uses selected calendars across connected accounts, not every discovered calendar")
+        precondition(Set(store.enabledCalendars.map(\.id)).count == 2 && store.enabledCalendars.allSatisfy { $0.id.hasPrefix("google:") })
+        precondition(store.enabledCalendars.allSatisfy { store.menuSubtitle(for: $0) != nil },
+                     "Duplicate calendar names carry account subtitles")
+        backend.extraSelected = true; await store.observeStatuses()
+        precondition(store.enabledCalendars.count == 3 && store.sources[backend.connection]?.last?.selected == true,
+                     "Authoritative source-status selection updates Settings and menu together")
+        backend.slowSync = true
+        store.sync(source: backend.sourceID, connection: backend.connection)
+        store.sync(source: backend.sourceID, connection: backend.connection)
+        await until { backend.syncCalls.count == 1 }
+        precondition(backend.syncCalls[0].0 == backend.connection && backend.syncCalls[0].1 == backend.sourceID,
+                     "Per-calendar sync sends the exact connection/source pair only once")
+        precondition(store.sourceActivity(backend.sourceID).pending && !store.sourceActivity(backend.extraSourceID).pending,
+                     "A sibling selected calendar never inherits the requested calendar's animation")
+        precondition(!store.canSync(source: backend.sourceID, connection: backend.connection)
+                     && store.canSync(source: backend.extraSourceID, connection: backend.connection),
+                     "Pending manual sync suppresses duplicate taps without blocking another calendar")
+        await until { store.activities[backend.sourceID] == .completed && store.canSync(source: backend.sourceID, connection: backend.connection) }
+        let completion = store.completionDate(for: backend.sourceID)
+        await store.refreshConnectionStatus()
+        precondition(backend.syncCalls.count == 1 && store.completionDate(for: backend.sourceID) == completion,
+                     "Reopening/refreshing menu metadata does not restart synchronization or completion timing")
+        backend.cooldown = .now.addingTimeInterval(120); await store.observeStatuses()
+        store.sync(source: backend.sourceID, connection: backend.connection)
+        precondition(!store.canSync(source: backend.sourceID, connection: backend.connection) && backend.syncCalls.count == 1,
+                     "Exact-source action respects backend cooldown")
+        backend.cooldown = nil; backend.lease = true; await store.observeStatuses()
+        store.sync(source: backend.sourceID, connection: backend.connection)
+        precondition(backend.syncCalls.count == 1 && store.sourceActivity(backend.sourceID) == .syncing,
+                     "Backend lease/activity remain authoritative")
+        backend.lease = false; backend.extraSelected = false; await store.observeStatuses()
+        precondition(!store.enabledCalendars.contains { $0.source.id == backend.extraSourceID }, "Deselect removes menu row immediately after status publication")
+        store.sync(source: backend.extraSourceID, connection: backend.connection)
+        store.sync(source: backend.otherSourceID, connection: backend.connection)
+        precondition(backend.syncCalls.count == 1, "Disabled sources and wrong connection/source pairs cannot synchronize")
+        backend.metadataSelected = true; backend.selected = false
+        await store.refresh(discover: false)
+        precondition(store.sources[backend.connection]?.first?.selected == false
+                     && !store.enabledCalendars.contains { $0.source.id == backend.sourceID },
+                     "Latest backend selected status overrides stale metadata for both Settings and menu")
+        backend.otherConnected = false; await store.observeStatuses()
+        precondition(store.enabledCalendars.isEmpty, "Disconnected calendars and empty selections produce no menu rows")
+        store.configure(user: user, home: UUID())
+        precondition(store.enabledCalendars.isEmpty, "Home switch clears old menu rows synchronously")
+        await until { store.hasLoaded && !store.isRefreshing }
+        store.configure(user: UUID(), home: home)
+        precondition(store.enabledCalendars.isEmpty, "Account switch cannot expose the previous user's menu state")
+        store.configure(user: nil, home: nil)
+        precondition(store.enabledCalendars.isEmpty)
+        print("PASS: Google selected-only per-calendar menu, multi-account/name scoping, exact-source sync, independent activity, cooldown/leases, authoritative selection reconciliation and menu/Home/user/logout lifecycle")
+    }
+
 }
 extension CalendarFixtureBackend {
     func beginResponse() -> GoogleCalendarBegin { GoogleCalendarBegin(attempt_id: attempt, authorization_url: authorizationURL, completion_proof: proof) }

@@ -87,6 +87,32 @@ struct AccountPasskeyChecks {
         continuation!.resume()
         _ = try await task.value
         check(deletes == ["one"] && !removal.isRemoving, "only one removal completes")
+        // Profile's account-wide switch removes one selected credential at a time.
+        server = [credential("phone"), credential("tablet"), credential("backup")]
+        deletes = []; reads = 0
+        let selected = try await removal.remove(confirmedIDs: ["tablet"], isCurrent: { current }, list: list, delete: delete)
+        check(deletes == ["tablet"], "management flow deletes only the selected credential")
+        check(selected?.map(\.id) == ["phone", "backup"], "other devices' credentials remain registered")
+        check(selected?.isEmpty == false, "account toggle remains on after removing one of multiple passkeys")
+        deletes = []
+        let refused = try await removal.remove(confirmedIDs: ["phone"], isCurrent: { current }, list: list,
+                                               delete: { _ in })
+        check(refused?.contains(where: { $0.id == "phone" }) == true,
+              "backend readback that retains selected credential cannot imply revocation")
+        check(refused?.isEmpty == false, "unsuccessful revocation preserves on state")
+        var cancelledRead: CheckedContinuation<Void, Never>?
+        let cancelledRemoval = Task {
+            try await removal.remove(confirmedIDs: ["phone"], isCurrent: { current }, list: {
+                await withCheckedContinuation { cancelledRead = $0 }
+                return server
+            }, delete: delete)
+        }
+        while cancelledRead == nil { await Task.yield() }
+        cancelledRemoval.cancel()
+        cancelledRead!.resume()
+        let cancelledResult = try await cancelledRemoval.value
+        check(cancelledResult == nil && deletes.isEmpty && !removal.isRemoving,
+              "cancelled management request never starts credential deletion")
         let relaunchedAction = AccountPasskeyAction.resolve(hasRegisteredPasskey: false, hasLoaded: false)
         check(relaunchedAction == .refresh, "relaunch rechecks server rather than trusting enrollment preference")
         print("Passed \(count) account passkey state and mocked removal checks")

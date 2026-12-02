@@ -63,6 +63,7 @@ final class CalendarViewModel: ObservableObject {
     private var realtimeSubscription: CalendarRealtimeSubscription?
     private var realtimeReloadTask: Task<Void, Never>?
     private var loadGeneration = 0
+    private var appleObservation: AnyCancellable?
 
     init(
         calendarService: CalendarService? = nil,
@@ -76,6 +77,8 @@ final class CalendarViewModel: ObservableObject {
         self.visibleMonth = today
         self.visibleWeekAnchor = today
         self.selectedDate = today
+        appleObservation = NotificationCenter.default.publisher(for: .appleCalendarProjectionChanged)
+            .sink { [weak self] _ in self?.refreshAppleProjection() }
     }
 
     func configureTimezone(_ identifier: String?) {
@@ -177,6 +180,7 @@ final class CalendarViewModel: ObservableObject {
             }
 
             events = resolvedEvents
+            refreshAppleProjection()
             categories = resolvedCategories
             linkedEventPresentations = resolvedLinkedPresentations
             loadedHomeId = activeHomeId
@@ -190,6 +194,17 @@ final class CalendarViewModel: ObservableObject {
 
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func refreshAppleProjection() {
+        let days = displayMode == .month ? visibleDays() : weekDays()
+        guard let start = days.first, let last = days.last,
+              let end = calendar.date(byAdding: .day, value: 1, to: last) else {
+            events.removeAll(where: \.isAppleEvent); updateSelectedDayEvents(); return
+        }
+        events = AppleCalendarLibrary.shared.replacingAppleEvents(in: events, homeID: activeHomeId,
+            start: start, end: end, calendar: calendar)
+        updateSelectedDayEvents()
     }
 
     func invalidateGoogleEvents() {
@@ -770,21 +785,6 @@ private enum CalendarRefreshLogFormatter {
     }
 }
 
-extension CalendarEvent {
-    func overlapsDay(_ day: Date, calendar: Calendar) -> Bool {
-        let startOfDay = calendar.startOfDay(for: day)
-        guard let startOfNextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else {
-            return false
-        }
-
-        return occurrenceStartsAt < startOfNextDay && (occurrenceEndsAt > startOfDay || occurrenceEndsAt == occurrenceStartsAt && occurrenceStartsAt >= startOfDay)
-    }
-
-    func overlapsRange(start: Date, end: Date) -> Bool {
-        occurrenceStartsAt < end && (occurrenceEndsAt > start || occurrenceEndsAt == occurrenceStartsAt && occurrenceStartsAt >= start)
-    }
-}
-
 private extension CalendarEvent {
     func matchesCalendarCategoryName(_ expectedName: String) -> Bool {
         guard let categoryName else {
@@ -804,29 +804,5 @@ private extension CalendarEvent {
         }
 
         return normalized
-    }
-}
-
-extension Array where Element == CalendarEvent {
-    func sortedForAgenda() -> [CalendarEvent] {
-        sortedForCalendarDisplay(allDayFirst: true)
-    }
-
-    func sortedForCalendarDisplay(allDayFirst: Bool = false) -> [CalendarEvent] {
-        sorted { lhs, rhs in
-            if allDayFirst && lhs.isAllDay != rhs.isAllDay {
-                return lhs.isAllDay && !rhs.isAllDay
-            }
-
-            if lhs.occurrenceStartsAt != rhs.occurrenceStartsAt {
-                return lhs.occurrenceStartsAt < rhs.occurrenceStartsAt
-            }
-
-            if lhs.updatedAt != rhs.updatedAt {
-                return lhs.updatedAt > rhs.updatedAt
-            }
-
-            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-        }
     }
 }

@@ -23,6 +23,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
     private var activeTimezone: String?
     private var loadGeneration = UUID()
     private var notificationTask: Task<Void, Never>?
+    private var appleObservation: AnyCancellable?
 
     init(
         mealPlannerService: MealPlannerService? = nil,
@@ -37,6 +38,8 @@ final class HomeCalendarAllViewModel: ObservableObject {
         visibleWeekAnchor = calendar.startOfDay(for: Date())
         Self.configureFormatters(calendar: calendar)
 
+        appleObservation = NotificationCenter.default.publisher(for: .appleCalendarProjectionChanged)
+            .sink { [weak self] _ in self?.refreshAppleProjection() }
         notificationTask = Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: .homeyCalendarEventsDidChange) {
                 await self?.reload()
@@ -80,7 +83,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
     func reload() async {
         loadGeneration = UUID()
         let generation = loadGeneration
-        normalEvents.removeAll(where: \.isGoogleEvent)
+        normalEvents.removeAll(where: \.isExternalEvent)
         guard let activeHomeId else {
             plannedMeals = []
             choreItems = []
@@ -132,6 +135,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
                 calendar: calendar
             )
             normalEvents = Self.normalCalendarEvents(events, plannedMeals: meals, occurrences: occurrences)
+            refreshAppleProjection()
 
             if let activeUserId {
                 let balance = try await choresRepository.fetchPointBalance(
@@ -148,6 +152,12 @@ final class HomeCalendarAllViewModel: ObservableObject {
             guard !Task.isCancelled, loadGeneration == generation else { return }
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func refreshAppleProjection() {
+        guard let range = visibleWeekRange else { normalEvents.removeAll(where: \.isAppleEvent); return }
+        normalEvents = AppleCalendarLibrary.shared.replacingAppleEvents(in: normalEvents, homeID: activeHomeId,
+            start: range.start, end: range.end, calendar: calendar)
     }
 
     func submitFromHomeBoard(item: HomeChoreChecklistItemModel, assigneeUserId: UUID) async -> Bool {
@@ -327,7 +337,7 @@ final class HomeCalendarAllViewModel: ObservableObject {
         let choreEventIds = Set(occurrences.compactMap(\.calendarEventId))
 
         return events.filter { event in
-            event.isGoogleEvent || (!mealEventIds.contains(event.eventId) && !choreEventIds.contains(event.eventId))
+            event.isExternalEvent || (!mealEventIds.contains(event.eventId) && !choreEventIds.contains(event.eventId))
         }
     }
 

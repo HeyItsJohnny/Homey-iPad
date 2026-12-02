@@ -7,6 +7,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swiftc -module-cache-path "$calendar_check_dir/cache" \
     Homey/Features/Calendar/Models/GoogleCalendarModels.swift \
     Homey/Features/Calendar/Models/GoogleCalendarOAuth.swift \
+    Homey/Core/Calendar/AppleCalendarData.swift \
     Homey/Features/Calendar/Models/CalendarModels.swift \
     Homey/Features/Calendar/Services/GoogleCalendarStore.swift \
     Tests/Support/GoogleCalendarNotifications.swift \

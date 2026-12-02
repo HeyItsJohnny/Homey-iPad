@@ -45,29 +45,47 @@ struct DeviceUnlockView: View {
     }
 }
 
+/// The local-unlock row embedded in Profile's shared security card.
 struct DeviceUnlockSettingsView: View {
     @EnvironmentObject private var deviceUnlock: DeviceUnlockService
+    @EnvironmentObject private var authentication: AuthenticationService
+    @State private var isUpdating = false
+
+    private var title: String {
+        switch deviceUnlock.biometricSetupAvailability {
+        case .available(let kind), .notEnrolled(let kind): return "Use \(kind.rawValue)"
+        case .temporarilyUnavailable, .unsupported:
+            return deviceUnlock.biometricName == "Face ID / Touch ID"
+                ? "Use Device Unlock" : "Use \(deviceUnlock.biometricName)"
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Unlock this iPad")
-                .font(.title3.weight(.bold))
-            Toggle("Require Face ID / Touch ID to Unlock", isOn: Binding(
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(title, isOn: Binding(
                 get: { deviceUnlock.isEnabled },
-                set: { enabled in Task { await deviceUnlock.setEnabled(enabled) } }
+                set: { enabled in
+                    guard !isUpdating, let accountID = authentication.currentUser?.id else { return }
+                    isUpdating = true
+                    Task { @MainActor in
+                        defer { isUpdating = false }
+                        guard authentication.currentUser?.id == accountID else { return }
+                        await deviceUnlock.setEnabled(enabled)
+                    }
+                }
             ))
-            .disabled(deviceUnlock.isAuthenticating || deviceUnlock.isAccountAuthenticationInProgress || (!deviceUnlock.isEnabled && !deviceUnlock.canAuthenticate))
-            if deviceUnlock.isAuthenticating { ProgressView("Confirming device owner…") }
-            Text(deviceUnlock.availabilityMessage)
-            Text("Optional protection for this iPad only. Anyone with an enrolled biometric or the iPad passcode can unlock the signed-in household hub. This does not select a member or grant approvals, chores, rewards, or account ownership.")
-            Text("When enabled, Homey locks whenever you leave the app. Signing out turns this setting off.")
-            if let error = deviceUnlock.errorMessage { Text(error) }
+            .frame(minHeight: 44)
+            .disabled(isUpdating || authentication.isLoading || deviceUnlock.isAuthenticating
+                      || deviceUnlock.isAccountAuthenticationInProgress
+                      || (!deviceUnlock.isEnabled && !deviceUnlock.canAuthenticate))
+            .accessibilityHint("Controls local Homey app locking on this iPad.")
+            if isUpdating || deviceUnlock.isAuthenticating {
+                ProgressView("Confirming device owner…")
+            }
+            if let error = deviceUnlock.errorMessage {
+                Text(error).font(.callout).foregroundStyle(HomeyTheme.textSecondary)
+            }
         }
-        .font(.subheadline)
-        .foregroundStyle(HomeyTheme.textSecondary)
-        .tint(HomeyTheme.primary)
-        .padding(28)
-        .dashboardCard(cornerRadius: HomeyRadius.page)
         .onAppear { deviceUnlock.refreshAvailability() }
     }
 }

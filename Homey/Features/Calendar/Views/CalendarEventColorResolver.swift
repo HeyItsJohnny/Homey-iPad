@@ -6,7 +6,7 @@ enum CalendarEventColorResolver {
         categories: [CalendarCategory],
         fallback: Color = HomeyTheme.primary
     ) -> Color {
-        if event.isGoogleEvent { return HomeyTheme.success }
+        if event.isExternalEvent { return HomeyTheme.success }
         guard let category = category(for: event, categories: categories),
               let color = Color(hex: category.colorHex) else {
             #if DEBUG

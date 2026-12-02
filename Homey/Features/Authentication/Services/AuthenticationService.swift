@@ -612,6 +612,12 @@ final class AuthenticationService: ObservableObject {
         "homey.passkeySetupOfferDismissed.\(id.uuidString)"
     }
 
+    var isAutomaticPasskeySetupEligible: Bool {
+        guard authenticationState == .authenticated, let session, !session.user.isAnonymous else { return false }
+        return hasLoadedPasskeys && !hasRegisteredAccountPasskey
+            && !UserDefaults.standard.bool(forKey: passkeyOfferKey(for: session.user.id))
+    }
+
     private func offerPasskeySetupIfNeeded() {
         guard authenticationState == .authenticated, let session, !session.user.isAnonymous else { return }
         shouldOfferPasskeySetup = !UserDefaults.standard.bool(forKey: passkeyOfferKey(for: session.user.id))
@@ -719,10 +725,11 @@ final class AuthenticationService: ObservableObject {
             guard accountPasskeys.isEmpty else { return }
             _ = try await client.auth.registerPasskey(presentationAnchor: presentationAnchor)
             guard session?.user.id == expectedID, authenticationState == .authenticated else { return }
-            dismissPasskeySetupOffer()
-            passkeyMessage = "Passkey added to this Homey account."
             hasLoadedPasskeys = false
-            _ = await fetchAccountPasskeys(expectedID: expectedID)
+            if await fetchAccountPasskeys(expectedID: expectedID), hasRegisteredAccountPasskey {
+                dismissPasskeySetupOffer()
+                passkeyMessage = "Passkey added to this Homey account."
+            }
         } catch {
             guard session?.user.id == expectedID else { return }
             if !isPasskeyCancellation(error) {
@@ -793,9 +800,13 @@ final class AuthenticationService: ObservableObject {
             guard isCurrent(), let remaining else { return }
             accountPasskeys = remaining
             hasLoadedPasskeys = true
-            passkeyMessage = remaining.isEmpty
-                ? "Passkey removed. You can set it up again anytime."
-                : "A passkey is still registered for this account. Remove it again to finish."
+            if remaining.contains(where: { confirmedIDs.contains($0.id) }) {
+                passkeyMessage = "The selected passkey is still registered. Please try removing it again."
+            } else {
+                passkeyMessage = remaining.isEmpty
+                    ? "Passkey removed. You can set it up again anytime."
+                    : "Passkey removed. Other registered passkeys remain available."
+            }
         } catch {
             guard isCurrent() else { return }
             // Keep the last confirmed configured state, including after partial

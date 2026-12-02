@@ -31,6 +31,7 @@ final class CalendarService: ObservableObject {
             throw CalendarServiceError.invalidDateRange
         }
 
+        await AppleCalendarLibrary.shared.loadForDisplay(homeID: homeId, start: rangeStart, end: rangeEnd)
         do {
             try await requireAuthenticatedSession()
 
@@ -57,7 +58,8 @@ final class CalendarService: ObservableObject {
                 }
             } catch is CancellationError { throw CancellationError() }
             catch { /* Keep native events usable; the integration store presents the external error. */ }
-            return displayEvents.sortedForCalendarDisplay()
+            return AppleCalendarLibrary.shared.replacingAppleEvents(in: displayEvents, homeID: homeId,
+                start: rangeStart, end: rangeEnd, calendar: calendar)
         } catch {
             if isExpectedCancellation(error) {
                 throw CancellationError()

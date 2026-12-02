@@ -33,8 +33,26 @@ private final class CalendarHomeHubViewModel: ObservableObject {
 
     private let calendarService = CalendarService()
     private var generation = UUID()
+    private var appleObservation: AnyCancellable?
+    private var projectionHomeID: UUID?
+    private var projectionRange: DateInterval?
+    private var projectionCalendar = Calendar.autoupdatingCurrent
+
+    init() {
+        appleObservation = NotificationCenter.default.publisher(for: .appleCalendarProjectionChanged)
+            .sink { [weak self] _ in self?.refreshAppleProjection() }
+    }
+
+    private func refreshAppleProjection() {
+        guard let range = projectionRange else { events.removeAll(where: \.isAppleEvent); return }
+        events = AppleCalendarLibrary.shared.replacingAppleEvents(in: events, homeID: projectionHomeID,
+            start: range.start, end: range.end, calendar: projectionCalendar)
+    }
 
     func load(homeID: UUID?, date: Date, calendar: Calendar) async {
+        projectionHomeID = homeID
+        projectionRange = Self.visibleRange(containing: date, calendar: calendar)
+        projectionCalendar = calendar
         generation = UUID()
         let token = generation
         guard let homeID, let range = Self.visibleRange(containing: date, calendar: calendar) else {
@@ -59,6 +77,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
             try Task.checkCancellation()
             guard generation == token else { return }
             events = newEvents
+            refreshAppleProjection()
             categories = newCategories
         } catch is CancellationError {
             return
@@ -67,6 +86,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
             events = []
             categories = []
             errorMessage = "Calendar events couldn’t be loaded right now."
+            refreshAppleProjection()
         }
     }
 
@@ -144,7 +164,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
         calendar: Calendar,
         shouldRefresh: Bool
     ) async -> Bool {
-        guard !event.isGoogleEvent, event.homeId == homeID,
+        guard !event.isExternalEvent, event.homeId == homeID,
               validateCategory(draft.categoryId, allowedCategoryIDs: allowedCategoryIDs),
               !isSaving else { return false }
         let range = normalizedRange(for: draft, calendar: calendar)
@@ -202,7 +222,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
         refreshDate: Date,
         calendar: Calendar
     ) async -> Bool {
-        guard !event.isGoogleEvent, event.homeId == homeID, !isDeleting else { return false }
+        guard !event.isExternalEvent, event.homeId == homeID, !isDeleting else { return false }
         isDeleting = true
         errorMessage = nil
         defer { isDeleting = false }
@@ -262,6 +282,7 @@ private final class CalendarHomeHubViewModel: ObservableObject {
 struct CalendarHomeHubView: View {
     @EnvironmentObject private var homeService: HomeService
     @EnvironmentObject private var googleCalendars: GoogleCalendarStore
+    @EnvironmentObject private var appleCalendars: AppleCalendarLibrary
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = CalendarHomeHubViewModel()
     @State private var mode: HomeHubCalendarMode = .week
@@ -296,6 +317,13 @@ struct CalendarHomeHubView: View {
                 }
             }
 
+            if let error = appleCalendars.errorMessage {
+                HStack {
+                    Text(error).font(.caption).foregroundStyle(HomeyTheme.danger)
+                    Button("Retry") { Task { await appleCalendars.discover() } }
+                }
+            }
+
             HStack(alignment: .top, spacing: 16) {
                 mainCalendar
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -318,6 +346,9 @@ struct CalendarHomeHubView: View {
             Task { await reload() }
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await reload() } } }
+        .onReceive(NotificationCenter.default.publisher(for: .appleCalendarProjectionChanged)) { _ in
+            if detailEvent?.isAppleEvent == true { detailEvent = nil }
+        }
         .onChange(of: googleCalendars.revision) { _, _ in
             detailEvent = nil; editorPresentation = nil; pendingEditorPresentation = nil
         }
@@ -343,7 +374,7 @@ struct CalendarHomeHubView: View {
             )
         }
         .sheet(item: $detailEvent, onDismiss: presentPendingEditor) { event in
-            if event.isGoogleEvent { GoogleCalendarEventDetailView(event: event) }
+            if event.isExternalEvent { ExternalCalendarEventDetailView(event: event) }
             else { CalendarHomeHubEventDetailView(
                 event: event,
                 category: viewModel.categories.first { $0.id == event.categoryId },
@@ -1154,6 +1185,7 @@ private struct HomeHubActivityCard: View {
                     .lineLimit(compact ? 2 : 1)
             }
             if !compact {
+                ExternalCalendarSourceLabel(event: activity.event)
                 Text(activity.isAllDay ? "All Day" : "\(HomeHubFormatters.time.string(from: activity.start))–\(HomeHubFormatters.time.string(from: activity.end))")
                     .font(.caption)
                     .foregroundStyle(HomeyTheme.textSecondary)
@@ -1440,7 +1472,7 @@ private struct SelectedDayAgendaCard: View {
             SelectedDayAgendaRow(activity: activity)
         }
         .buttonStyle(.plain)
-        .accessibilityHint(activity.event.isGoogleEvent ? "Opens read-only Google Calendar event details" : "Opens event details")
+        .accessibilityHint(activity.event.isExternalEvent ? "Opens read-only external calendar event details" : "Opens event details")
     }
 
 }
@@ -1462,6 +1494,7 @@ private struct SelectedDayAgendaRow: View {
                     .foregroundStyle(HomeyTheme.textPrimary)
                     .lineLimit(2)
 
+                ExternalCalendarSourceLabel(event: activity.event)
                 Text(activity.isAllDay ? "All Day" : HomeHubFormatters.time.string(from: activity.start))
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(HomeyTheme.textSecondary)

@@ -32,6 +32,10 @@ struct CalendarEvent: Codable, Identifiable, Hashable {
     // Display-only payload. Never encoded into the native Calendar RPC contract.
     var googleOccurrence: GoogleCalendarOccurrence? = nil
     var isGoogleEvent: Bool { googleOccurrence != nil }
+    var appleOccurrence: AppleCalendarOccurrence? = nil
+    var isAppleEvent: Bool { appleOccurrence != nil }
+    var isExternalEvent: Bool { isGoogleEvent || isAppleEvent }
+    var externalProviderName: String? { isAppleEvent ? "Apple Calendar" : (isGoogleEvent ? "Google Calendar" : nil) }
     var id: String { occurrenceId }
 
     var occurrenceEndsAt: Date {
@@ -109,6 +113,21 @@ struct CalendarEvent: Codable, Identifiable, Hashable {
         notes = occurrence.details_redacted ? nil : occurrence.description
         location = occurrence.details_redacted ? nil : occurrence.location
         startsAt = interval.start; endsAt = interval.end; isAllDay = occurrence.is_all_day
+        timezone = occurrence.timezone; isRecurring = false; isException = false
+        recurrenceFrequency = nil; recurrenceInterval = 1; recurrenceDaysOfWeek = nil
+        recurrenceEndDate = nil; recurrenceCount = nil; createdBy = nil; updatedBy = nil
+        createdAt = .distantPast; updatedAt = .distantPast; assignedUserIds = []
+    }
+
+    init(apple occurrence: AppleCalendarOccurrence, homeID: UUID, interval: DateInterval) {
+        appleOccurrence = occurrence
+        // This UUID is never a cloud identity; display uses the namespaced occurrenceId.
+        eventId = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+        occurrenceId = occurrence.id; occurrenceStartsAt = interval.start; homeId = homeID
+        categoryId = nil; categoryName = "Apple Calendar"; categoryColorHex = nil
+        categoryIconName = "calendar"; title = occurrence.title
+        notes = occurrence.notes; location = occurrence.location
+        startsAt = interval.start; endsAt = interval.end; isAllDay = occurrence.isAllDay
         timezone = occurrence.timezone; isRecurring = false; isException = false
         recurrenceFrequency = nil; recurrenceInterval = 1; recurrenceDaysOfWeek = nil
         recurrenceEndDate = nil; recurrenceCount = nil; createdBy = nil; updatedBy = nil

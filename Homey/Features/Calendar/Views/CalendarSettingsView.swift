@@ -51,7 +51,7 @@ struct CalendarSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: CalendarIntegrationProvider.self) { provider in
                 if provider == .google { GoogleCalendarSettingsView() }
-                else { CalendarIntegrationDetailView(provider: provider) }
+                else { AppleCalendarSettingsView() }
             }
             .navigationDestination(for: CalendarSharingDestination.self) { _ in
                 HomeyCalendarSharingDetailView()
@@ -62,7 +62,11 @@ struct CalendarSettingsView: View {
                 }
             }
         }
-        .task { await GoogleCalendarStore.shared.refreshConnectionStatus() }
+        .task {
+            async let google: Void = GoogleCalendarStore.shared.refreshConnectionStatus()
+            async let apple: Void = AppleCalendarLibrary.shared.checkAuthorization()
+            _ = await (google, apple)
+        }
         .tint(HomeyTheme.primary)
         .presentationDragIndicator(.visible)
     }
@@ -82,6 +86,7 @@ enum CalendarIntegrationProvider: String, CaseIterable, Identifiable {
 private enum CalendarSharingDestination: Hashable { case details }
 
 private struct CalendarIntegrationRow: View {
+    @EnvironmentObject private var appleCalendars: AppleCalendarLibrary
     @EnvironmentObject private var store: GoogleCalendarStore
     let provider: CalendarIntegrationProvider
 
@@ -98,26 +103,15 @@ private struct CalendarIntegrationRow: View {
                     let needsReconnect = store.accounts.contains { $0.status == "reauthorization_required" }
                     GoogleCalendarStatusBadge(text: active ? "Connected" : (needsReconnect ? "Reconnect Required" : (store.errorMessage != nil ? "Status Unavailable" : (pending ? "Checking Status" : "Not Connected"))), connected: active, intermediate: !active && (pending || store.errorMessage != nil))
                 } else {
-                    GoogleCalendarStatusBadge(text: "Not Set Up")
+                    CalendarConnectionStatusBadge(text: appleCalendars.authorization.label,
+                        connected: appleCalendars.authorization == .authorized,
+                        intermediate: [.restricted, .unavailable].contains(appleCalendars.authorization))
                 }
             }
             Spacer(minLength: 0)
             CalendarDisclosureIndicator()
         }
         .calendarSettingsRow()
-    }
-}
-
-struct CalendarIntegrationDetailView: View {
-    let provider: CalendarIntegrationProvider
-    var body: some View {
-        CalendarSettingsPage {
-            CalendarSettingsSection(title: provider.title, description: "") {
-                CalendarProviderIcon(provider: provider)
-                GoogleCalendarStatusBadge(text: "Not Set Up")
-            }
-        }
-        .navigationTitle(provider.title).navigationBarTitleDisplayMode(.inline)
     }
 }
 

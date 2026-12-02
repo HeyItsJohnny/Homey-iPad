@@ -35,6 +35,14 @@ nonisolated struct GoogleCalendarSource: Decodable, Identifiable, Sendable {
     var available: Bool { status == "available" && ["owner", "writer", "writerWithoutPrivateAccess", "reader"].contains(access_role) }
 }
 
+/// A menu projection of the existing backend-owned selection, not another selection store.
+nonisolated struct GoogleCalendarMenuCalendar: Identifiable, Sendable {
+    let connectionID: UUID
+    let accountHeading: String
+    let source: GoogleCalendarSource
+    var id: String { "google:\(connectionID.uuidString):\(source.id.uuidString)" }
+}
+
 nonisolated struct GoogleCalendarSyncStatus: Decodable, Sendable {
     let source_id: UUID
     let selected: Bool
@@ -62,11 +70,13 @@ nonisolated struct GoogleCalendarSyncStatus: Decodable, Sendable {
     }
 }
 
-nonisolated enum GoogleCalendarActivity: String, Equatable, Sendable {
+nonisolated enum ExternalCalendarActivity: String, Equatable, Sendable {
     case idle = "Ready", saving = "Saving", waiting = "Waiting", syncing = "Syncing"
     case completed = "Completed", failed = "Sync Failed", cooldown = "Waiting for Cooldown", unknown = "Refresh Sync Status"
     var pending: Bool { self == .saving || self == .waiting || self == .syncing }
 }
+
+typealias GoogleCalendarActivity = ExternalCalendarActivity
 
 nonisolated struct GoogleCalendarSyncResult: Decodable, Sendable { let source_id: UUID?; let status: String }
 nonisolated struct GoogleCalendarCursor: Codable, Hashable, Sendable { let source_id: UUID; let occurrence_key: String }
