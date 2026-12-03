@@ -9,6 +9,20 @@ struct MyAccountView: View {
     var onClose: () -> Void = {}
     var onShowInvitations: () -> Void = {}
 
+    @State private var profileEditor: ProfileEditorSession?
+    @StateObject private var photoUpdate = ProfilePhotoUpdate()
+    @State private var photoPreparationID: UUID?
+    @State private var photoLoadingTask: Task<Void, Never>?
+    @State private var cameraImage: UIImage?
+    @State private var isSavingProfile = false
+    @State private var isShowingSaveTextFirst = false
+    @State private var isShowingDiscardChanges = false
+
+    private var isPhotoBusy: Bool {
+        photoPreparationID != nil || photoUpdate.isUpdating || authenticationService.isUploadingAvatar
+    }
+    private var isProfileBusy: Bool { isPhotoBusy || isSavingProfile || authenticationService.isLoading }
+
     @State private var firstName = ""
     @State private var lastName = ""
     @State private var displayName = ""
@@ -22,6 +36,7 @@ struct MyAccountView: View {
     @State private var isShowingPhotoPicker = false
     @State private var isShowingCamera = false
     @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var retryPhotoItem: PhotosPickerItem?
 
     private var pendingInvitationCount: Int {
         homeService.myPendingInvitations.count
@@ -48,7 +63,8 @@ struct MyAccountView: View {
             && !currentValues.firstName.isEmpty
             && !currentValues.lastName.isEmpty
             && !currentValues.displayName.isEmpty
-            && !authenticationService.isLoading
+            && ProfileNameFormatter.displayNameError(displayName) == nil
+            && !isProfileBusy
             && !isLoadingProfile
     }
 
@@ -64,7 +80,7 @@ struct MyAccountView: View {
                     if isLoadingProfile {
                         loadingCard
                     } else {
-                        profileCard
+                        profileSummaryCard
                         SignInSecuritySettingsView()
                         invitationsCard
                     }
@@ -80,46 +96,145 @@ struct MyAccountView: View {
         .task(id: authenticationService.currentUser?.id) {
             await loadAccountData()
         }
+        .sheet(item: $profileEditor, onDismiss: clearEditorState) { _ in
+            editorContent
+                .presentationSizing(.form)
+        }
+        .onChange(of: authenticationService.currentUser?.id) { _, _ in closeEditor() }
+        .onChange(of: authenticationService.authenticationState) { _, state in
+            if state != .authenticated { closeEditor() }
+        }
+        .alert(alertTitle, isPresented: Binding(
+            get: { isShowingSaveError && profileEditor == nil },
+            set: { isShowingSaveError = $0 }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "We could not update your account. Please try again.")
+        }
+    }
+
+    private var profileSummaryCard: some View {
+        VStack(spacing: 18) {
+            AvatarView(imageURL: authenticationService.currentUser?.avatarURL,
+                initials: authenticationService.currentUser?.initials ?? "HM", size: 112,
+                accessibilityLabel: "Profile photo")
+            Text(authenticationService.currentUser?.preferredDisplayName ?? "My Account")
+                .font(.title2.bold())
+            if let user = authenticationService.currentUser {
+                if user.generatedDisplayName != user.preferredDisplayName {
+                    Text(user.generatedDisplayName).foregroundStyle(HomeyTheme.textSecondary)
+                }
+                Text(user.email).font(.subheadline).foregroundStyle(HomeyTheme.textSecondary)
+            }
+            Button("Edit Profile") {
+                guard let accountID = authenticationService.currentUser?.id, !isProfileBusy else { return }
+                populateProfileFields()
+                photoUpdate.reset()
+                profileEditor = ProfileEditorSession(accountID: accountID)
+            }
+            .buttonStyle(HomeySecondaryButtonStyle())
+            .disabled(isProfileBusy || isLoadingProfile)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(28)
+        .dashboardCard(cornerRadius: HomeyRadius.page)
+    }
+
+    private var editorContent: some View {
+        NavigationStack {
+            ScrollView {
+                profileCard
+                    .disabled(isProfileBusy)
+                    .padding(20)
+                    .frame(maxWidth: 760)
+                    .frame(maxWidth: .infinity)
+            }
+            .background(HomeyTheme.backgroundPrimary)
+            .navigationTitle("Edit Profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(hasUnsavedChanges || photoUpdate.pendingAction != nil ? "Cancel" : "Done") {
+                        if hasUnsavedChanges || photoUpdate.pendingAction != nil {
+                            isShowingDiscardChanges = true
+                        } else { closeEditor() }
+                    }
+                    .disabled(isProfileBusy)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        Task { await saveAccount() }
+                    } label: {
+                        if isSavingProfile { ProgressView().accessibilityLabel("Saving profile") }
+                        else { Text("Save") }
+                    }
+                    .disabled(!canSave)
+                    .accessibilityLabel("Save Profile")
+                }
+            }
+        }
+        .tint(HomeyTheme.primary)
+        .interactiveDismissDisabled(isProfileBusy || hasUnsavedChanges || photoUpdate.pendingAction != nil)
         .confirmationDialog("Profile Photo", isPresented: $isShowingAvatarOptions, titleVisibility: .visible) {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Take Photo") {
-                    isShowingCamera = true
-                }
+                Button("Take Photo") { isShowingCamera = true }
             }
-
             Button("Choose from Photo Library") {
+                // A cancelled new picker must not silently retry the previous photo.
+                selectedPhotoItem = nil
                 isShowingPhotoPicker = true
             }
-
             if authenticationService.currentUser?.avatarURL != nil {
-                Button("Remove Photo", role: .destructive) {
-                    Task {
-                        await removeAvatar()
-                    }
-                }
+                Button("Remove Photo", role: .destructive) { Task { await removeAvatar() } }
             }
-
             Button("Cancel", role: .cancel) {}
         }
         .photosPicker(isPresented: $isShowingPhotoPicker, selection: $selectedPhotoItem, matching: .images)
-        .sheet(isPresented: $isShowingCamera) {
-            CameraImagePicker { image in
-                Task {
-                    await uploadAvatar(image)
-                }
-            }
-            .ignoresSafeArea()
+        .sheet(isPresented: $isShowingCamera, onDismiss: {
+            guard let image = cameraImage else { return }
+            cameraImage = nil
+            Task { await uploadAvatar(image) }
+        }) {
+            CameraImagePicker { image in cameraImage = image }.ignoresSafeArea()
         }
-        .onChange(of: selectedPhotoItem) { _, newItem in
-            Task {
-                await loadSelectedPhoto(newItem)
-            }
+        .onChange(of: selectedPhotoItem) { _, item in
+            if item != nil { startLoadingSelectedPhoto() }
+        }
+        .onChange(of: isShowingPhotoPicker) { _, presented in
+            if !presented { startLoadingSelectedPhoto() }
+        }
+        .confirmationDialog("Discard Changes?", isPresented: $isShowingDiscardChanges, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { closeEditor() }
+            Button("Keep Editing", role: .cancel) {}
+        } message: {
+            Text("Your unsaved profile edits and any photo waiting to retry will be discarded.")
+        }
+        .alert("Save Profile Changes First", isPresented: $isShowingSaveTextFirst) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Save your profile details using Save before changing your photo. Your edits are still here.")
         }
         .alert(alertTitle, isPresented: $isShowingSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "We could not update your account. Please try again.")
         }
+    }
+
+    private func closeEditor() {
+        guard profileEditor != nil else { return }
+        profileEditor = nil
+        clearEditorState()
+    }
+
+    private func clearEditorState() {
+        photoLoadingTask?.cancel(); photoLoadingTask = nil
+        photoPreparationID = nil
+        photoUpdate.reset()
+        selectedPhotoItem = nil; retryPhotoItem = nil; cameraImage = nil
+        isShowingAvatarOptions = false; isShowingPhotoPicker = false; isShowingCamera = false
+        isShowingSaveError = false; isShowingSaveTextFirst = false; isShowingDiscardChanges = false
     }
 
     private var header: some View {
@@ -223,22 +338,6 @@ struct MyAccountView: View {
                 MyAccountErrorBanner(message: message)
             }
 
-            Button {
-                Task {
-                    await saveAccount()
-                }
-            } label: {
-                if authenticationService.isLoading {
-                    ProgressView()
-                        .tint(.white)
-                        .accessibilityLabel("Saving account")
-                } else {
-                    Text("Save Changes")
-                }
-            }
-            .buttonStyle(HomeyPrimaryButtonStyle())
-            .disabled(!canSave)
-            .accessibilityLabel("Save Account Changes")
         }
         .padding(28)
         .dashboardCard(cornerRadius: HomeyRadius.page)
@@ -247,11 +346,7 @@ struct MyAccountView: View {
     private var profileAvatarHeader: some View {
         VStack(spacing: 12) {
             Button {
-                guard !authenticationService.isUploadingAvatar else {
-                    return
-                }
-
-                isShowingAvatarOptions = true
+                if canChangePhoto() { isShowingAvatarOptions = true }
             } label: {
                 ZStack(alignment: .bottomTrailing) {
                     AvatarView(
@@ -261,7 +356,7 @@ struct MyAccountView: View {
                         accentColor: HomeyTheme.primary,
                         borderColor: HomeyTheme.surfacePrimary,
                         borderWidth: 4,
-                        isLoading: authenticationService.isUploadingAvatar,
+                        isLoading: isPhotoBusy,
                         accessibilityLabel: "Profile photo"
                     )
 
@@ -283,9 +378,18 @@ struct MyAccountView: View {
                 }
             }
             .buttonStyle(.plain)
-            .disabled(authenticationService.isUploadingAvatar)
+            .disabled(isProfileBusy)
             .accessibilityLabel("Change profile photo")
 
+            if let action = photoUpdate.pendingAction, !isPhotoBusy {
+                Button("Retry Photo Update") { Task { await savePhotoChange(action) } }
+                    .frame(minHeight: 44)
+            } else if let item = retryPhotoItem, !isPhotoBusy {
+                Button("Retry Loading Photo") {
+                    selectedPhotoItem = item
+                    startLoadingSelectedPhoto()
+                }.frame(minHeight: 44)
+            }
             Text("Change Photo")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(HomeyTheme.primary)
@@ -438,6 +542,9 @@ struct MyAccountView: View {
             return
         }
 
+        guard let editor = profileEditor else { return }
+        isSavingProfile = true
+        defer { isSavingProfile = false }
         successMessage = nil
         errorMessage = nil
 
@@ -447,11 +554,11 @@ struct MyAccountView: View {
             displayName: currentValues.displayName
         )
 
-        guard !Task.isCancelled, authenticationService.currentUser?.id == userID else { return }
+        guard !Task.isCancelled, isCurrentEditor(editor), authenticationService.currentUser?.id == userID else { return }
         if didSave {
             populateProfileFields()
             await refreshSelectedHomeMembers()
-            guard !Task.isCancelled, authenticationService.currentUser?.id == userID else { return }
+            guard !Task.isCancelled, isCurrentEditor(editor), authenticationService.currentUser?.id == userID else { return }
             withAnimation(.easeInOut(duration: 0.2)) {
                 successMessage = "Account updated."
             }
@@ -463,63 +570,79 @@ struct MyAccountView: View {
         }
     }
 
-    private func loadSelectedPhoto(_ item: PhotosPickerItem?) async {
-        guard let item else {
-            return
-        }
+    private func isCurrentEditor(_ editor: ProfileEditorSession) -> Bool {
+        profileEditor?.id == editor.id && authenticationService.currentUser?.id == editor.accountID
+            && authenticationService.authenticationState == .authenticated
+    }
 
+    private func canChangePhoto() -> Bool {
+        guard let editor = profileEditor, isCurrentEditor(editor), !photoUpdate.isUpdating,
+              !authenticationService.isUploadingAvatar, !isSavingProfile, !authenticationService.isLoading else { return false }
+        guard !hasUnsavedChanges else { isShowingSaveTextFirst = true; return false }
+        return true
+    }
+
+    private func startLoadingSelectedPhoto() {
+        guard !isShowingPhotoPicker, let item = selectedPhotoItem, !photoUpdate.isUpdating else { return }
+        photoLoadingTask?.cancel()
+        photoLoadingTask = Task { await loadSelectedPhoto(item) }
+    }
+
+    private func loadSelectedPhoto(_ item: PhotosPickerItem?) async {
+        guard let item, let editor = profileEditor, canChangePhoto() else { return }
+        let preparation = UUID()
+        photoPreparationID = preparation
+        retryPhotoItem = item
+        photoUpdate.reset()
+        defer { if photoPreparationID == preparation { photoPreparationID = nil } }
         do {
-            guard let data = try await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data) else {
+            let data = try await item.loadTransferable(type: Data.self)
+            guard !Task.isCancelled, isCurrentEditor(editor), selectedPhotoItem == item else { return }
+            guard let data, let image = UIImage(data: data) else {
                 presentError(title: "Unable to Update Photo", message: "We could not read that image. Please choose another photo.")
-                selectedPhotoItem = nil
                 return
             }
-
             await uploadAvatar(image)
-            selectedPhotoItem = nil
         } catch {
-            presentError(title: "Unable to Update Photo", message: "We could not read that image. Please choose another photo.")
-            selectedPhotoItem = nil
+            guard !Task.isCancelled, isCurrentEditor(editor) else { return }
+            presentError(title: "Unable to Update Photo", message: "We could not read that image. Please try again or choose another photo.")
         }
     }
 
     private func uploadAvatar(_ image: UIImage) async {
+        guard canChangePhoto() else { return }
         guard let imageData = AvatarImageProcessor.jpegData(from: image) else {
             presentError(title: "Unable to Update Photo", message: "We could not prepare that image. Please choose another photo.")
             return
         }
-
-        successMessage = nil
-        let didUpload = await authenticationService.uploadCurrentUserAvatar(imageData: imageData)
-
-        if didUpload {
-            await refreshSelectedHomeMembers()
-            withAnimation(.easeInOut(duration: 0.2)) {
-                successMessage = "Profile photo updated."
-            }
-        } else {
-            presentError(
-                title: "Unable to Update Photo",
-                message: authenticationService.errorMessage ?? "We could not update your profile photo. Please try again."
-            )
-        }
+        await savePhotoChange(.upload(imageData))
     }
 
     private func removeAvatar() async {
-        successMessage = nil
-        let didRemove = await authenticationService.removeCurrentUserAvatar()
+        guard canChangePhoto() else { return }
+        await savePhotoChange(.remove)
+    }
 
-        if didRemove {
-            await refreshSelectedHomeMembers()
-            withAnimation(.easeInOut(duration: 0.2)) {
-                successMessage = "Profile photo removed."
+    private func savePhotoChange(_ action: ProfilePhotoAction) async {
+        guard let editor = profileEditor, canChangePhoto() else { return }
+        successMessage = nil
+        errorMessage = nil
+        let outcome = await photoUpdate.perform(action, isCurrent: { isCurrentEditor(editor) }, save: { action in
+            switch action {
+            case .upload(let data): return await authenticationService.uploadCurrentUserAvatar(imageData: data)
+            case .remove: return await authenticationService.removeCurrentUserAvatar()
             }
-        } else {
-            presentError(
-                title: "Unable to Remove Photo",
-                message: authenticationService.errorMessage ?? "We could not remove your profile photo. Please try again."
-            )
+        }, refresh: { await refreshSelectedHomeMembers() })
+        guard isCurrentEditor(editor) else { return }
+        switch outcome {
+        case .succeeded:
+            // This closes only the editor sheet, leaving the existing Profile destination selected.
+            closeEditor()
+        case .failed:
+            presentError(title: "Unable to Update Photo",
+                message: authenticationService.errorMessage ?? "We could not update your profile photo. Please try again.")
+        case .ignored:
+            break
         }
     }
 
@@ -562,6 +685,11 @@ struct MyAccountView: View {
         )
     }
 
+}
+
+private struct ProfileEditorSession: Identifiable {
+    let id = UUID()
+    let accountID: UUID
 }
 
 private struct AccountProfileValues: Equatable {

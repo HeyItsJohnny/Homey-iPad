@@ -442,7 +442,7 @@ final class AuthenticationService: ObservableObject {
             let profile = try await fetchProfile(userID: currentUser.id, email: currentUser.email)
             guard self.currentUser?.id == currentUser.id, authRevision == revision,
                   session?.user.id == currentUser.id else { return }
-            self.currentUser = profile
+            self.currentUser = profile.withAvatarURL(profile.avatarURL.map(cacheBustedURL))
         } catch {
             logCompleteError(error, context: "FETCH PROFILE FAILED")
         }
@@ -475,7 +475,7 @@ final class AuthenticationService: ObservableObject {
             return false
         }
 
-        guard !isLoading else {
+        guard !isLoading, !isUploadingAvatar else {
             return false
         }
 
@@ -489,7 +489,7 @@ final class AuthenticationService: ObservableObject {
             let refreshed = try await fetchProfile(userID: currentUser.id, email: currentUser.email)
             guard authRevision == revision, self.currentUser?.id == currentUser.id,
                   session?.user.id == currentUser.id else { return false }
-            self.currentUser = refreshed
+            self.currentUser = refreshed.withAvatarURL(refreshed.avatarURL.map(cacheBustedURL))
             return true
         } catch {
             guard authRevision == revision, self.currentUser?.id == currentUser.id else { return false }
@@ -505,7 +505,8 @@ final class AuthenticationService: ObservableObject {
             return false
         }
 
-        guard !isUploadingAvatar else {
+        guard !isUploadingAvatar, !isLoading,
+              authenticationState == .authenticated, session?.user.id == currentUser.id else {
             return false
         }
 
@@ -514,6 +515,11 @@ final class AuthenticationService: ObservableObject {
             return false
         }
 
+        let revision = authRevision
+        let isCurrent = {
+            self.authRevision == revision && self.authenticationState == .authenticated
+                && self.currentUser?.id == currentUser.id && self.session?.user.id == currentUser.id
+        }
         isUploadingAvatar = true
         clearError()
         defer { isUploadingAvatar = false }
@@ -539,30 +545,40 @@ final class AuthenticationService: ObservableObject {
                     )
                 )
 
+            guard isCurrent(), !Task.isCancelled else { return false }
             let publicURL = try client.storage
                 .from("avatars")
                 .getPublicURL(path: avatarPath)
 
             do {
-                try await updateAvatarURL(publicURL)
+                try await updateAvatarURL(publicURL, userID: currentUser.id)
             } catch {
                 #if DEBUG
                 print("Avatar profile update failed after upload; retrying once")
                 #endif
 
+                guard isCurrent(), !Task.isCancelled else { return false }
                 do {
-                    try await updateAvatarURL(publicURL)
+                    try await updateAvatarURL(publicURL, userID: currentUser.id)
                 } catch {
+                    guard isCurrent(), !Task.isCancelled else { return false }
                     logCompleteError(error, context: "UPDATE AVATAR URL FAILED")
                     errorMessage = "Your photo uploaded, but we could not connect it to your profile. Please try again."
                     return false
                 }
             }
 
+            guard isCurrent(), !Task.isCancelled else { return false }
             let refreshedProfile = try await fetchProfile(userID: currentUser.id, email: currentUser.email)
+            guard isCurrent(), !Task.isCancelled else { return false }
+            guard refreshedProfile.avatarURL == publicURL else {
+                errorMessage = "Your photo uploaded, but we couldn't confirm the profile update. Please try again."
+                return false
+            }
             self.currentUser = refreshedProfile.withAvatarURL(cacheBustedURL(publicURL))
             return true
         } catch {
+            guard isCurrent(), !Task.isCancelled else { return false }
             logCompleteError(error, context: "UPLOAD AVATAR FAILED")
             errorMessage = avatarErrorMessage(for: error)
             return false
@@ -575,10 +591,16 @@ final class AuthenticationService: ObservableObject {
             return false
         }
 
-        guard !isUploadingAvatar else {
+        guard !isUploadingAvatar, !isLoading,
+              authenticationState == .authenticated, session?.user.id == currentUser.id else {
             return false
         }
 
+        let revision = authRevision
+        let isCurrent = {
+            self.authRevision == revision && self.authenticationState == .authenticated
+                && self.currentUser?.id == currentUser.id && self.session?.user.id == currentUser.id
+        }
         isUploadingAvatar = true
         clearError()
         defer { isUploadingAvatar = false }
@@ -596,10 +618,18 @@ final class AuthenticationService: ObservableObject {
                 .from("avatars")
                 .remove(paths: [avatarPath])
 
-            try await updateAvatarURL(nil)
-            self.currentUser = try await fetchProfile(userID: currentUser.id, email: currentUser.email)
+            guard isCurrent(), !Task.isCancelled else { return false }
+            try await updateAvatarURL(nil, userID: currentUser.id)
+            let refreshed = try await fetchProfile(userID: currentUser.id, email: currentUser.email)
+            guard isCurrent(), !Task.isCancelled else { return false }
+            guard refreshed.avatarURL == nil else {
+                errorMessage = "We couldn't confirm that your profile photo was removed. Please try again."
+                return false
+            }
+            self.currentUser = refreshed
             return true
         } catch {
+            guard isCurrent(), !Task.isCancelled else { return false }
             logCompleteError(error, context: "REMOVE AVATAR FAILED")
             errorMessage = avatarErrorMessage(for: error)
             return false
@@ -879,7 +909,7 @@ final class AuthenticationService: ObservableObject {
             let profile = try await initializeProfile(user: user, revision: revision)
             guard revision == authRevision, client.auth.currentSession?.user.id == user.id else { return }
             deviceUnlock.bindAccount(user.id)
-            currentUser = profile
+            currentUser = profile.withAvatarURL(profile.avatarURL.map(cacheBustedURL))
             verification.clear()
             authenticationState = .authenticated
             hasLoadedPasskeys = false
@@ -1063,23 +1093,18 @@ final class AuthenticationService: ObservableObject {
     }
 
     private func cacheBustedURL(_ url: URL) -> URL {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        var queryItems = components?.queryItems ?? []
-        queryItems.removeAll { $0.name == "v" }
-        queryItems.append(URLQueryItem(name: "v", value: String(Int(Date().timeIntervalSince1970))))
-        components?.queryItems = queryItems
-        return components?.url ?? url
+        ProfileAvatarCache.freshURL(url)
     }
 
-    private func updateAvatarURL(_ avatarURL: URL?) async throws {
-        guard let currentUser else {
-            return
+    private func updateAvatarURL(_ avatarURL: URL?, userID: UUID) async throws {
+        guard currentUser?.id == userID, session?.user.id == userID,
+              authenticationState == .authenticated, !Task.isCancelled else {
+            throw CancellationError()
         }
-
         try await client
             .from("profiles")
             .update(UpdateAvatarURLPayload(avatarURL: avatarURL))
-            .eq("id", value: currentUser.id.uuidString)
+            .eq("id", value: userID.uuidString)
             .execute()
     }
 

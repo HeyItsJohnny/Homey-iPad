@@ -106,7 +106,7 @@ nonisolated struct GoogleCalendarCompletion: Decodable, Sendable {
         guard let userID, !isBusy else { return }
         let token = revision, started = now()
         state = .beginning
-        operation = Task {
+        operation = Task { [self] in
             do {
                 let result = try await backend.begin(user: userID)
                 guard current(token, userID) else { return }
