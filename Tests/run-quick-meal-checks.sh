@@ -15,6 +15,7 @@ xcrun swiftc -module-cache-path "$quick_check_dir/cache" \
  Homey/Features/Meals/Models/MealType.swift \
  Homey/Features/Meals/Models/QuickPlannedMeal.swift \
  Homey/Features/Meals/Models/Meal.swift \
+ Homey/Features/Meals/Models/RecipeSourceMetadata.swift \
  Homey/Features/Meals/Models/MealDifficulty.swift \
  Homey/Features/Meals/Models/MealModelDecoding.swift \
  Homey/Features/Meals/Models/MealEventDetail.swift \

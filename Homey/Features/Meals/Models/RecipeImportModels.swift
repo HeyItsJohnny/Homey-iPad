@@ -1,6 +1,6 @@
 import Foundation
 
-struct RecipeImportRequest: Codable, Hashable, Sendable {
+nonisolated struct RecipeImportRequest: Codable, Hashable, Sendable {
     let homeId: UUID
     let url: String
 
@@ -10,7 +10,7 @@ struct RecipeImportRequest: Codable, Hashable, Sendable {
     }
 }
 
-struct RecipeImportResponse: Codable, Hashable, Sendable {
+nonisolated struct RecipeImportResponse: Codable, Hashable, Sendable {
     let importId: UUID
     let globalRecipeId: UUID?
     let alreadyExists: Bool
@@ -18,12 +18,7 @@ struct RecipeImportResponse: Codable, Hashable, Sendable {
     let recipe: ImportedRecipePreview
 }
 
-enum ImportedRecipeSaveResult: Hashable, Sendable {
-    case saved(UUID)
-    case alreadyExists(Meal)
-}
-
-struct ImportedRecipePreview: Codable, Hashable, Sendable {
+nonisolated struct ImportedRecipePreview: Codable, Hashable, Sendable {
     let title: String
     let description: String?
     let imageUrl: String?
@@ -40,7 +35,7 @@ struct ImportedRecipePreview: Codable, Hashable, Sendable {
     let source: ImportedRecipeSource
 }
 
-struct ImportedRecipeIngredient: Codable, Hashable, Sendable {
+nonisolated struct ImportedRecipeIngredient: Codable, Hashable, Sendable {
     let sectionName: String?
     let ingredientName: String
     let quantity: String?
@@ -48,24 +43,24 @@ struct ImportedRecipeIngredient: Codable, Hashable, Sendable {
     let sortOrder: Int
 }
 
-struct ImportedRecipeStep: Codable, Hashable, Sendable {
+nonisolated struct ImportedRecipeStep: Codable, Hashable, Sendable {
     let sectionName: String?
     let stepText: String
     let sortOrder: Int
 }
 
-struct ImportedRecipeSource: Codable, Hashable, Sendable {
+nonisolated struct ImportedRecipeSource: Codable, Hashable, Sendable {
     let originalUrl: String
     let normalizedUrl: String
     let domain: String
     let name: String?
 }
 
-struct RecipeImportErrorResponse: Codable, Hashable, Sendable {
+nonisolated struct RecipeImportErrorResponse: Codable, Hashable, Sendable {
     let error: RecipeImportAPIError
 }
 
-struct RecipeImportAPIError: Codable, Hashable, Sendable, Error {
+nonisolated struct RecipeImportAPIError: Codable, Hashable, Sendable, Error {
     let code: Code
     let message: String
 
@@ -88,7 +83,7 @@ struct RecipeImportAPIError: Codable, Hashable, Sendable, Error {
     }
 }
 
-enum RecipeImportJSONValue: Codable, Hashable, Sendable {
+nonisolated enum RecipeImportJSONValue: Codable, Hashable, Sendable {
     case null
     case string(String)
     case number(Double)

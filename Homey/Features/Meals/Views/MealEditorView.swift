@@ -8,6 +8,7 @@ struct MealEditorView: View {
     @Environment(\.homePermissionResolution) private var permissionResolution
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var homeService: HomeService
     @StateObject private var viewModel: MealEditorViewModel
     @State private var selectedPhotoItem: PhotosPickerItem?
@@ -16,7 +17,18 @@ struct MealEditorView: View {
     @State private var editingIngredient: MealEditorIngredient?
     @State private var editingStep: MealEditorStep?
     @State private var tagText = ""
+    @State private var showsRecipePhoto = false
     @FocusState private var focusedField: MealEditorField?
+    @FocusState private var reviewFieldFocused: Bool
+
+    @State private var isSavingReview = false
+    private let draftReviewSave: ((MealEditorDraft, RecipeSaveDestination, Bool) async throws -> Void)?
+    private let draftReviewBlocked: () -> Bool
+    private let draftOnlyCompletion: ((MealEditorDraft) -> Void)?
+    private let reviewNotice: String?
+    private var isCookbookReview: Bool { draftReviewSave != nil }
+    private var usesUnifiedCreationEditor: Bool { isCookbookReview || viewModel.mode.mealID == nil }
+    private var editorTitle: String { isCookbookReview ? "Review Recipe" : usesUnifiedCreationEditor ? "New Recipe" : viewModel.title }
 
     var onSaved: (UUID, Meal?, UUID?) -> Void
     var onCancel: () -> Void
@@ -25,11 +37,20 @@ struct MealEditorView: View {
     init(
         mode: MealEditorMode,
         saveDestination: RecipeSaveDestination = .home,
+        reviewDraft: MealEditorDraft? = nil,
+        reviewNotice: String? = nil,
+        draftOnlyCompletion: ((MealEditorDraft) -> Void)? = nil,
+        draftReviewSave: ((MealEditorDraft, RecipeSaveDestination, Bool) async throws -> Void)? = nil,
+        draftReviewBlocked: @escaping () -> Bool = { false },
         onSaved: @escaping (UUID, Meal?, UUID?) -> Void = { _, _, _ in },
         onCancel: @escaping () -> Void = { },
         onDelete: @escaping (UUID) -> Void = { _ in }
     ) {
-        _viewModel = StateObject(wrappedValue: MealEditorViewModel(mode: mode, saveDestination: saveDestination))
+        _viewModel = StateObject(wrappedValue: MealEditorViewModel(mode: mode, saveDestination: saveDestination, reviewDraft: reviewDraft))
+        self.draftOnlyCompletion = draftOnlyCompletion
+        self.reviewNotice = reviewNotice
+        self.draftReviewSave = draftReviewSave
+        self.draftReviewBlocked = draftReviewBlocked
         self.onSaved = onSaved
         self.onCancel = onCancel
         self.onDelete = onDelete
@@ -44,9 +65,13 @@ struct MealEditorView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         header
-                        permissionState
+                        if let reviewNotice {
+                            Text(reviewNotice).font(.subheadline).foregroundStyle(HomeyTheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if draftOnlyCompletion == nil { permissionState }
                         editorContent
-                        sectionJumpBar(proxy: proxy)
+                        if !usesUnifiedCreationEditor { sectionJumpBar(proxy: proxy) }
                     }
                     .padding(.horizontal, horizontalSizeClass == .compact ? 18 : 34)
                     .padding(.top, horizontalSizeClass == .compact ? 22 : 34)
@@ -57,12 +82,29 @@ struct MealEditorView: View {
                 .scrollIndicators(.hidden)
             }
         }
-        .navigationTitle(viewModel.title)
+        .disabled(isSavingReview)
+        .overlay { if isSavingReview { ProgressView("Saving recipe…").padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20)) } }
+        .navigationTitle(editorTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .interactiveDismissDisabled(viewModel.hasUnsavedChanges)
+        .interactiveDismissDisabled(viewModel.hasUnsavedChanges || isSavingReview || draftReviewBlocked())
         .task(id: homeService.selectedHomeID) {
             debugLogPermissionState()
+            configureModernContext()
             await viewModel.loadMealIfNeeded(homeId: homeService.selectedHomeID)
+        }
+        .onChange(of: homeService.recipeSaveGeneration) { _, _ in configureModernContext() }
+        .onChange(of: authenticationService.recipeSaveGeneration) { _, _ in configureModernContext() }
+        .onDisappear { viewModel.invalidateModernSave() }
+        .confirmationDialog("Share this recipe with Community?", isPresented: Binding(
+            get: { viewModel.needsModernContributionAcknowledgment },
+            set: { if !$0 { viewModel.cancelModernAcknowledgment() } }), titleVisibility: .visible) {
+            Button("Contribute Recipe") {
+                viewModel.acknowledgeModernContribution()
+                Task { await saveMeal() }
+            }
+            Button("Cancel", role: .cancel) { viewModel.cancelModernAcknowledgment() }
+        } message: {
+            Text("This recipe will be shared publicly. Confirm that you are authorized to share its ingredients and directions. Private Home notes and photos are excluded.")
         }
         .onChange(of: permissionResolution) { _, _ in
             debugLogPermissionState()
@@ -79,6 +121,15 @@ struct MealEditorView: View {
             )
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showsRecipePhoto) {
+            NavigationStack {
+                ScrollView { photoCard.padding(20) }
+                    .background(HomeyTheme.backgroundPrimary)
+                    .navigationTitle("Recipe Photo")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showsRecipePhoto = false } } }
+            }
         }
         .sheet(item: $editingStep) { step in
             StepEditorSheet(step: step, onSave: updateStep)
@@ -119,11 +170,23 @@ struct MealEditorView: View {
             }
         }
         .toolbar {
+            if usesUnifiedCreationEditor && !isCookbookReview && draftOnlyCompletion == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Photo", systemImage: "photo") { showsRecipePhoto = true }
+                        if canSaveDraft { Button("Save Draft", systemImage: "square.and.arrow.down") { Task { await saveDraft() } } }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44)
+                    }.accessibilityLabel("Recipe options")
+                }
+            }
             ToolbarItemGroup(placement: .keyboard) {
-                Button("Previous") { moveFocus(previous: true) }
-                Button("Next") { moveFocus(previous: false) }
+                if !usesUnifiedCreationEditor {
+                    Button("Previous") { moveFocus(previous: true) }
+                    Button("Next") { moveFocus(previous: false) }
+                }
                 Spacer()
-                Button("Done") { focusedField = nil }
+                Button("Done") { focusedField = nil; reviewFieldFocused = false }
             }
         }
     }
@@ -132,16 +195,16 @@ struct MealEditorView: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(viewModel.title)
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                    Text(editorTitle)
+                        .font(usesUnifiedCreationEditor ? .largeTitle.bold() : .system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(HomeyTheme.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Text(viewModel.subtitle)
+                    Text(usesUnifiedCreationEditor ? "Check ingredients and directions, then choose where to save." : viewModel.subtitle)
                         .font(.title3)
                         .foregroundStyle(HomeyTheme.textSecondary)
                 }
                 Spacer()
-                if horizontalSizeClass != .compact {
+                if !usesUnifiedCreationEditor && horizontalSizeClass != .compact {
                     topControls
                 }
             }
@@ -151,7 +214,7 @@ struct MealEditorView: View {
     private var topControls: some View {
         HStack(spacing: 10) {
             cancelButton
-            if canSaveDraft {
+            if canSaveDraft && !usesUnifiedCreationEditor {
                 saveDraftButton
             }
             saveMealButton
@@ -162,7 +225,7 @@ struct MealEditorView: View {
         HStack(spacing: 10) {
             cancelButton
                 .frame(maxWidth: .infinity)
-            if canSaveDraft {
+            if canSaveDraft && !usesUnifiedCreationEditor {
                 saveDraftButton
                     .frame(maxWidth: .infinity)
             }
@@ -188,7 +251,7 @@ struct MealEditorView: View {
             .frame(minHeight: 44)
             .background(HomeyTheme.surfacePrimary, in: Capsule())
             .overlay { Capsule().stroke(HomeyTheme.borderSubtle, lineWidth: 1) }
-            .accessibilityLabel("Cancel meal editing")
+            .accessibilityLabel(isCookbookReview ? "Cancel recipe review" : "Cancel meal editing")
     }
 
     private var saveDraftButton: some View {
@@ -245,6 +308,8 @@ struct MealEditorView: View {
     private var editorContent: some View {
         if viewModel.isLoading {
             MealEditorLoadingView()
+        } else if usesUnifiedCreationEditor {
+            unifiedCreationEditor
         } else if horizontalSizeClass == .compact {
             singleColumnEditor
         } else {
@@ -252,11 +317,154 @@ struct MealEditorView: View {
         }
     }
 
+    // All creation routes edit the same draft with the approved cookbook presentation.
+    private var unifiedCreationEditor: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if isCookbookReview { cookbookReviewTitle }
+            else { creationRecipeTitle }
+            creationMealTypes
+            RecipeDestinationSelector(destination: $viewModel.reviewSaveDestination)
+            destinationValidationText
+            creationIngredients
+            creationDirections
+            creationOtherDetails
+            creationSaveControls
+        }
+    }
+
+    private var cookbookReviewTitle: some View {
+        MealEditorCard(title: "Recipe Title") {
+            creationTitleField
+            creationSourceField("Cookbook Name", text: $viewModel.cookbookTitle)
+            creationSourceField("Author", text: $viewModel.cookbookAuthor)
+            HStack(alignment: .top, spacing: 16) {
+                creationSourceField("Page #", text: $viewModel.cookbookPage, keyboard: .numberPad)
+                creationSourceValue("Cookbook")
+            }
+            if let message = viewModel.cookbookReviewSourceValidationMessage {
+                Text(message).font(.caption).foregroundStyle(HomeyTheme.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var creationRecipeTitle: some View {
+        MealEditorCard(title: "Recipe Title") {
+            creationTitleField
+            creationSourceValue(viewModel.sourceTypeDisplayName)
+            if viewModel.mode.importedResponse != nil {
+                creationSourceField("Source Name", text: $viewModel.sourceName)
+                creationSourceField("Source URL", text: $viewModel.sourceURLText, keyboard: .URL)
+                validationText(for: .sourceURL)
+            }
+        }
+    }
+
+    @ViewBuilder private var creationTitleField: some View {
+        TextField("Recipe title", text: $viewModel.name, axis: .vertical)
+            .lineLimit(1...4).font(.body).textFieldStyle(.roundedBorder)
+            .focused($reviewFieldFocused).accessibilityLabel("Recipe Title")
+        validationText(for: .name)
+    }
+
+    private func creationSourceValue(_ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Source").font(.caption.weight(.medium)).foregroundStyle(HomeyTheme.textSecondary)
+            Text(value).font(.body).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(HomeyTheme.backgroundPrimary, in: RoundedRectangle(cornerRadius: HomeyRadius.control))
+                .overlay { RoundedRectangle(cornerRadius: HomeyRadius.control).stroke(HomeyTheme.borderSubtle) }
+                .accessibilityLabel("Source, \(value), read only")
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func creationSourceField(_ title: String, text: Binding<String>, keyboard: UIKeyboardType = .default) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(HomeyTheme.textSecondary)
+            TextField(title, text: text, axis: .vertical)
+                .font(.body).textFieldStyle(.roundedBorder).keyboardType(keyboard)
+                .textInputAutocapitalization(keyboard == .URL ? .never : .sentences)
+                .autocorrectionDisabled(keyboard == .URL)
+                .focused($reviewFieldFocused).accessibilityLabel(title)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var creationMealTypes: some View {
+        MealEditorCard(title: "Meal Type") {
+            mealTypeBubbles(MealType.cookbookReviewOptions)
+            validationText(for: .mealTypes)
+        }
+    }
+
+    private var creationIngredients: some View {
+        MealEditorCard(title: "Ingredients", spacing: 16) {
+            validationText(for: .ingredients)
+            ForEach($viewModel.ingredients) { $ingredient in
+                HStack(alignment: .top, spacing: 8) {
+                    RecipeIngredientEditorFields(ingredient: $ingredient, sections: [], isCompactReview: true, reviewFocus: $reviewFieldFocused)
+                    creationRemoveButton("Remove ingredient") { viewModel.deleteIngredient(ingredient) }
+                }
+                .padding(14).background(HomeyTheme.backgroundPrimary, in: RoundedRectangle(cornerRadius: HomeyRadius.card))
+            }
+            Button { viewModel.addIngredient() } label: { Label("Add Ingredient", systemImage: "plus") }
+                .buttonStyle(.bordered).tint(HomeyTheme.primary).frame(minHeight: 44)
+        }
+    }
+
+    private var creationDirections: some View {
+        MealEditorCard(title: "Directions", spacing: 16) {
+            validationText(for: .steps)
+            ForEach($viewModel.steps) { $step in
+                let number = (viewModel.steps.firstIndex { $0.id == step.id } ?? 0) + 1
+                HStack(alignment: .top, spacing: 8) {
+                    Text("\(number).")
+                        .font(.body.weight(.semibold)).foregroundStyle(HomeyTheme.primary)
+                        .accessibilityHidden(true).padding(.top, 8)
+                    TextField("Describe this step…", text: $step.instruction, axis: .vertical)
+                        .lineLimit(2...10).font(.body).textFieldStyle(.roundedBorder)
+                        .focused($reviewFieldFocused).accessibilityLabel("Step \(number) instruction")
+                    creationRemoveButton("Remove step") { viewModel.deleteStep(step) }
+                }
+                .padding(14).background(HomeyTheme.backgroundPrimary, in: RoundedRectangle(cornerRadius: HomeyRadius.card))
+            }
+            Button { viewModel.addStep() } label: { Label("Add Step", systemImage: "plus") }
+                .buttonStyle(.bordered).tint(HomeyTheme.primary).frame(minHeight: 44)
+        }
+    }
+
+    private func creationRemoveButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(role: .destructive, action: action) {
+            Image(systemName: "minus.circle.fill").font(.title3).frame(width: 44, height: 44)
+        }.buttonStyle(.plain).foregroundStyle(HomeyTheme.textSecondary).accessibilityLabel(title)
+    }
+
+    private var creationOtherDetails: some View {
+        MealEditorCard(title: "Other Details") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Description").font(.caption.weight(.medium)).foregroundStyle(HomeyTheme.textSecondary)
+                TextField("Describe this recipe", text: $viewModel.description, axis: .vertical)
+                    .lineLimit(3...8).font(.body).textFieldStyle(.roundedBorder)
+                    .focused($reviewFieldFocused).accessibilityLabel("Description")
+            }
+            difficultyPicker
+        }
+    }
+
+    @ViewBuilder private var creationSaveControls: some View {
+        if horizontalSizeClass != .compact {
+            HStack(spacing: 12) { cancelButton; Spacer(); saveMealButton }
+        }
+    }
+
     private var twoColumnEditor: some View {
         VStack(spacing: 26) {
             HStack(alignment: .top, spacing: 26) {
-                photoCard.id(MealEditorSection.photos)
-                    .frame(width: 390, alignment: .top)
+                if draftReviewSave == nil {
+                    photoCard.id(MealEditorSection.photos).frame(width: 390, alignment: .top)
+                }
                 mealDetailsCard.id(MealEditorSection.overview)
                     .frame(maxWidth: .infinity, alignment: .top)
             }
@@ -281,7 +489,7 @@ struct MealEditorView: View {
 
     private var singleColumnEditor: some View {
         VStack(spacing: 16) {
-            photoCard.id(MealEditorSection.photos)
+            if draftReviewSave == nil { photoCard.id(MealEditorSection.photos) }
             mealDetailsCard.id(MealEditorSection.overview)
             ingredientsCard.id(MealEditorSection.ingredients)
             directionsCard.id(MealEditorSection.steps)
@@ -358,7 +566,7 @@ struct MealEditorView: View {
     }
 
     private var photoBoxWidth: CGFloat? {
-        horizontalSizeClass == .compact ? nil : 350
+        horizontalSizeClass == .compact || usesUnifiedCreationEditor ? nil : 350
     }
 
     @ViewBuilder
@@ -433,7 +641,7 @@ struct MealEditorView: View {
 
     @ViewBuilder
     private var destinationControls: some View {
-        if viewModel.showsDestinationControls {
+        if draftOnlyCompletion == nil && viewModel.showsDestinationControls {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) {
                     destinationToggle("Add to Home Recipes", isOn: $viewModel.addToHomeRecipes)
@@ -452,9 +660,9 @@ struct MealEditorView: View {
     private func destinationToggle(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: isOn)
             .toggleStyle(.switch)
-            .font(.caption.weight(.semibold))
+            .font(usesUnifiedCreationEditor ? .body : .caption.weight(.semibold))
             .foregroundStyle(HomeyTheme.textSecondary)
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !usesUnifiedCreationEditor, vertical: usesUnifiedCreationEditor)
             .disabled(viewModel.isSaving)
     }
 
@@ -473,27 +681,34 @@ struct MealEditorView: View {
             Text("Meal Types")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(HomeyTheme.textSecondary)
-            FlowLayout(spacing: 10, minimumItemWidth: 126) {
-                ForEach(MealType.allCases) { mealType in
-                    let isSelected = viewModel.selectedMealTypes.contains(mealType)
-                    Button {
-                        viewModel.toggleMealType(mealType)
-                    } label: {
-                        Label(mealType.displayName, systemImage: mealType.systemImageName)
-                            .font(.caption.weight(.bold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.9)
-                            .frame(width: 126, height: 42)
-                            .background(isSelected ? HomeyTheme.primary : HomeyTheme.surfacePrimary, in: Capsule())
-                            .foregroundStyle(isSelected ? .white : HomeyTheme.textPrimary)
-                            .overlay { Capsule().stroke(isSelected ? HomeyTheme.primary : HomeyTheme.borderSubtle, lineWidth: 1) }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(mealType.displayName) meal type")
-                }
-            }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: viewModel.selectedMealTypes)
+            mealTypeBubbles(MealType.allCases)
         }
+    }
+
+    private func mealTypeBubbles(_ types: [MealType]) -> some View {
+        FlowLayout(spacing: 10, minimumItemWidth: usesUnifiedCreationEditor && dynamicTypeSize.isAccessibilitySize ? 220 : 126) {
+            ForEach(types) { mealType in
+                let isSelected = viewModel.selectedMealTypes.contains(mealType)
+                let title = usesUnifiedCreationEditor ? mealType.cookbookReviewDisplayName : mealType.displayName
+                Button {
+                    viewModel.toggleMealType(mealType)
+                } label: {
+                    Label(title, systemImage: mealType.systemImageName)
+                        .font(usesUnifiedCreationEditor ? .subheadline.weight(.semibold) : .caption.weight(.bold))
+                        .lineLimit(usesUnifiedCreationEditor ? nil : 1)
+                        .minimumScaleFactor(usesUnifiedCreationEditor ? 1 : 0.9)
+                        .frame(width: usesUnifiedCreationEditor ? nil : 126, height: usesUnifiedCreationEditor ? nil : 42)
+                        .frame(maxWidth: usesUnifiedCreationEditor ? .infinity : nil, minHeight: usesUnifiedCreationEditor ? 44 : nil)
+                        .background(isSelected ? HomeyTheme.primary : HomeyTheme.surfacePrimary, in: Capsule())
+                        .foregroundStyle(isSelected ? .white : HomeyTheme.textPrimary)
+                        .overlay { Capsule().stroke(isSelected ? HomeyTheme.primary : HomeyTheme.borderSubtle, lineWidth: 1) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(title) meal type")
+                .accessibilityAddTraits(usesUnifiedCreationEditor && isSelected ? .isSelected : [])
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: viewModel.selectedMealTypes)
     }
 
     private var difficultyPicker: some View {
@@ -641,7 +856,15 @@ struct MealEditorView: View {
 
     private var sourceCard: some View {
         MealEditorCard(title: "Source") {
+            Text(viewModel.sourceTypeDisplayName).font(.subheadline.weight(.semibold)).foregroundStyle(HomeyTheme.textSecondary)
+                .accessibilityLabel("Source type, \(viewModel.sourceTypeDisplayName)")
+        } content: {
             VStack(alignment: .leading, spacing: 14) {
+                if viewModel.isCookbookSource {
+                    TextField("Cookbook title", text: $viewModel.cookbookTitle).textFieldStyle(.roundedBorder)
+                    TextField("Cookbook author", text: $viewModel.cookbookAuthor).textFieldStyle(.roundedBorder)
+                    TextField("Printed page (optional)", text: $viewModel.cookbookPage).textFieldStyle(.roundedBorder)
+                }
                 labeledTextField("Source Name", text: $viewModel.sourceName, field: .sourceName, placeholder: "Grandma's Recipe")
                 labeledTextField("Source URL", text: $viewModel.sourceURLText, field: .sourceURL, placeholder: "https://example.com/recipe", keyboard: .URL)
                 validationText(for: .sourceURL)
@@ -752,8 +975,8 @@ struct MealEditorView: View {
             }
             Text(horizontalSizeClass == .compact ? compactTitle : title)
                 .font(.subheadline.weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .lineLimit(isCookbookReview ? 2 : 1)
+                .minimumScaleFactor(isCookbookReview ? 1 : 0.85)
         }
         .foregroundStyle(isPrimary ? .white : HomeyTheme.primary)
         .padding(.horizontal, horizontalSizeClass == .compact ? 12 : 16)
@@ -813,6 +1036,8 @@ struct MealEditorView: View {
     }
 
     private var canSave: Bool {
+        if isCookbookReview && viewModel.cookbookReviewSourceValidationMessage != nil { return false }
+        if draftOnlyCompletion != nil { return true }
         guard viewModel.hasSelectedSaveDestination else {
             return false
         }
@@ -837,6 +1062,8 @@ struct MealEditorView: View {
     }
 
     private var canSaveDraft: Bool {
+        if draftReviewSave != nil { return false }
+        if draftOnlyCompletion != nil { return false }
         guard !viewModel.isSaving else { return false }
 
         if viewModel.showsDestinationControls {
@@ -854,6 +1081,8 @@ struct MealEditorView: View {
     }
 
     private var primarySaveTitle: String {
+        if usesUnifiedCreationEditor && draftOnlyCompletion == nil { return "Save Recipe" }
+        if draftOnlyCompletion != nil { return "Use Reviewed Recipe" }
         if viewModel.showsDestinationControls,
            !viewModel.addToHomeRecipes,
            viewModel.shareWithCommunity {
@@ -864,6 +1093,8 @@ struct MealEditorView: View {
     }
 
     private var primarySaveCompactTitle: String {
+        if usesUnifiedCreationEditor && draftOnlyCompletion == nil { return "Save Recipe" }
+        if draftOnlyCompletion != nil { return "Use Recipe" }
         if viewModel.showsDestinationControls,
            !viewModel.addToHomeRecipes,
            viewModel.shareWithCommunity {
@@ -898,6 +1129,10 @@ struct MealEditorView: View {
     }
 
     private func requestCancel() {
+        guard !isSavingReview, !draftReviewBlocked() else {
+            viewModel.errorMessage = "This save remains unconfirmed. Retry the same selected destinations before closing."
+            return
+        }
         if viewModel.hasUnsavedChanges {
             isShowingDiscardConfirmation = true
         } else {
@@ -914,7 +1149,34 @@ struct MealEditorView: View {
         }
     }
 
+    private func configureModernContext() {
+        guard draftOnlyCompletion == nil, draftReviewSave == nil else { return }
+        guard let homeID = homeService.selectedHomeID,
+              let context = try? RecipeSaveContext(authentication: authenticationService, homes: homeService, homeID: homeID) else {
+            viewModel.invalidateModernSave(); return
+        }
+        viewModel.configureModernContext(context)
+    }
+
     private func saveMeal() async {
+        if let draftReviewSave {
+            guard !isSavingReview else { return }
+            do {
+                let draft = try viewModel.reviewedDraft()
+                let destination = viewModel.reviewSaveDestination
+                if destination != .home && !viewModel.reviewContributionIsAcknowledged() { return }
+                isSavingReview = true
+                defer { isSavingReview = false }
+                try await draftReviewSave(draft, destination, destination != .home)
+                dismiss()
+            } catch { viewModel.errorMessage = error.localizedDescription }
+            return
+        }
+        if let draftOnlyCompletion {
+            do { let draft = try viewModel.reviewedDraft(); draftOnlyCompletion(draft); dismiss() }
+            catch { viewModel.errorMessage = error.localizedDescription }
+            return
+        }
         let permissions = permissionsForSave() ?? .restrictive
         let result = await viewModel.saveMeal(homeId: homeService.selectedHomeID, permissions: permissions)
         if case .saved(let mealID, let meal, let globalRecipeID) = result {
@@ -943,16 +1205,16 @@ struct MealEditorView: View {
     }
 
     private func loadPhoto(from item: PhotosPickerItem) async {
+        let generation = homeService.recipeSaveGeneration
+        let accountGeneration = authenticationService.recipeSaveGeneration
         do {
-            guard let data = try await item.loadTransferable(type: Data.self) else { return }
+            guard let file = try await item.loadTransferable(type: CookbookPickedFile.self) else { return }
+            let prepared = try await Task.detached(priority: .userInitiated) { try CookbookImageProcessing.prepare(file: file.url) }.value
+            let data = prepared.data
+                guard !Task.isCancelled, homeService.recipeSaveGeneration == generation,
+                      authenticationService.recipeSaveGeneration == accountGeneration, selectedPhotoItem == item else { return }
             await viewModel.setPhotoData(data)
         } catch {
-            #if DEBUG
-            print("========== MEAL PHOTO SELECTION FAILED ==========")
-            print("localizedDescription: \(error.localizedDescription)")
-            print(String(reflecting: error))
-            print("=================================================")
-            #endif
             viewModel.errorMessage = "We could not load that photo. Please choose another image."
         }
     }
@@ -980,43 +1242,6 @@ struct MealEditorView: View {
     }
 
     private func debugLogPermissionState() {
-        #if DEBUG
-        let stateDescription: String
-        switch effectivePermissionResolution {
-        case .loading:
-            stateDescription = "loading"
-        case .unavailable:
-            stateDescription = "unavailable"
-        case .resolved(let permissions):
-            stateDescription = "resolved(canCreate: \(permissions.meals.canCreate), canEdit: \(permissions.meals.canEdit))"
-        }
-
-        let currentMembership = homeService.currentMembershipForSelectedHome(currentUserID: authenticationService.currentUser?.id)
-        print("MealEditor permission resolution")
-        print("authenticated_user_id: \(authenticationService.currentUser?.id.uuidString ?? "nil")")
-        print("selected_home_id: \(homeService.selectedHomeID?.uuidString ?? "nil")")
-        print("current_membership_user_id: \(currentMembership?.userId.uuidString ?? "nil")")
-        print("current_membership_home_id: \(currentMembership?.homeId.uuidString ?? "nil")")
-        print("decoded_role: \(currentMembership?.role.rawValue ?? homeService.selectedHome()?.role?.rawValue ?? "nil")")
-        print("editor_mode: \(viewModel.isCreatingNewMeal ? "create" : "edit")")
-        print("permission_loading_state: \(stateDescription)")
-        if case .resolved(let permissions) = effectivePermissionResolution {
-            print("can_view: \(permissions.meals.canView)")
-            print("can_create: \(permissions.meals.canCreate)")
-            print("can_edit: \(permissions.meals.canEdit)")
-            print("can_archive: \(permissions.meals.canArchive)")
-            print("can_delete: \(permissions.meals.canDelete)")
-        }
-        if let currentUserID = authenticationService.currentUser?.id,
-           let selectedHomeID = homeService.selectedHomeID,
-           let currentMembership,
-           currentMembership.userId == currentUserID,
-           currentMembership.homeId == selectedHomeID,
-           case .unavailable = effectivePermissionResolution {
-            assertionFailure("Matching Home membership must not resolve as unavailable.")
-            print("Warning: matching Home membership resolved unavailable")
-        }
-        #endif
     }
 
     private static let cuisineSuggestions = [
@@ -1205,12 +1430,17 @@ private struct IngredientRow: View {
                 .accessibilityLabel("Drag handle")
             VStack(alignment: .leading, spacing: 5) {
                 Text(ingredientTitle)
-                    .font(.subheadline.weight(.bold))
+                    .font(.body.weight(.regular))
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(HomeyTheme.textPrimary)
                 if !ingredient.preparation.isEmpty || !ingredient.notes.isEmpty {
                     Text([ingredient.preparation, ingredient.notes].filter { !$0.isEmpty }.joined(separator: " • "))
                         .font(.caption)
                         .foregroundStyle(HomeyTheme.textSecondary)
+                }
+                if !ingredient.reviewReasons.isEmpty {
+                    Label("Check this ingredient", systemImage: "exclamationmark.circle")
+                        .font(.subheadline).foregroundStyle(HomeyTheme.textSecondary)
                 }
                 if ingredient.isOptional {
                     Text("Optional")
@@ -1264,6 +1494,9 @@ private struct StepRow: View {
                 .frame(width: 34, height: 34)
                 .background(HomeyTheme.primary, in: Circle())
             VStack(alignment: .leading, spacing: 6) {
+                if let section = step.sectionName, !section.isEmpty {
+                    Text(section).font(.caption.weight(.medium)).foregroundStyle(HomeyTheme.textSecondary)
+                }
                 Text(step.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "New direction" : step.instruction)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HomeyTheme.textPrimary)
@@ -1326,20 +1559,7 @@ private struct IngredientEditorSheet: View {
                             .accessibilityAddTraits(.isHeader)
 
                         VStack(alignment: .leading, spacing: 16) {
-                            Picker("Section", selection: $draft.sectionName) {
-                                ForEach(sections, id: \.self) { section in Text(section).tag(section) }
-                                Text("New Section").tag("New Section")
-                            }
-                            .pickerStyle(.menu)
-                            mealSheetTextField("Quantity", text: $draft.quantityText, keyboard: .decimalPad)
-                            mealSheetTextField("Unit", text: $draft.unit)
-                            mealSheetTextField("Ingredient", text: $draft.name)
-                            mealSheetTextField("Preparation", text: $draft.preparation)
-                            mealSheetTextField("Notes", text: $draft.notes, axis: .vertical)
-                                .lineLimit(3...6)
-                            Toggle("Optional", isOn: $draft.isOptional)
-                                .tint(HomeyTheme.primary)
-                                .frame(minHeight: 44)
+                            RecipeIngredientEditorFields(ingredient: $draft, sections: sections)
                         }
                         .padding(22)
                         .dashboardCard(cornerRadius: HomeyRadius.page)
@@ -1411,6 +1631,7 @@ private struct StepEditorSheet: View {
                         VStack(alignment: .leading, spacing: 16) {
                             mealSheetTextField("Instruction", text: $draft.instruction, axis: .vertical)
                                 .lineLimit(5...10)
+                            TextField("Instruction section (optional)", text: Binding(get: { draft.sectionName ?? "" }, set: { draft.sectionName = $0.isEmpty ? nil : $0 })).textFieldStyle(.roundedBorder)
                             mealSheetTextField("Timer Minutes", text: $draft.timerMinutesText, keyboard: .numberPad)
                             LabeledContent("Step Photo") {
                                 Text("Coming Soon")

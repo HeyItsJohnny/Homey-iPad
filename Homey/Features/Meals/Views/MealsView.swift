@@ -12,9 +12,15 @@ struct MealsView: View {
     @State private var isSearchVisible = false
     @State private var isAddRecipeOptionsPresented = false
     @State private var isExploreFiltersPresented = false
+    @State private var scanner = false
     @State private var comingSoonMessage: String?
     @State private var path = NavigationPath()
     var onOpenCalendar: (Date?) -> Void = { _ in }
+
+    init(startInCommunity: Bool = false, onOpenCalendar: @escaping (Date?) -> Void = { _ in }) {
+        _selectedTab = State(initialValue: startInCommunity ? .explore : .recipes)
+        self.onOpenCalendar = onOpenCalendar
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -177,11 +183,11 @@ struct MealsView: View {
                         )
                     case .resolved(let resolvedPermissions):
                         if resolvedPermissions.meals.canEdit {
-                            MealEditorView(mode: .edit(mealID: mealID)) { savedMealID, meal, _ in
+                            MealEditorView(mode: .edit(mealID: mealID), onSaved: { savedMealID, meal, _ in
                                 handleSavedMeal(mealID: savedMealID, meal: meal)
-                            } onDelete: { deletedMealID in
+                            }, onDelete: { deletedMealID in
                                 deleteMeal(id: deletedMealID)
-                            }
+                            })
                         } else {
                             MealMessageCard(
                                 title: "Meals Unavailable",
@@ -207,10 +213,27 @@ struct MealsView: View {
         } message: {
             Text(comingSoonMessage ?? "")
         }
+         .sheet(isPresented: $scanner) {
+            CookbookScannerView { changes in
+                guard let homeID = homeService.selectedHomeID,
+                      let context = try? RecipeSaveContext(authentication: authenticationService, homes: homeService, homeID: homeID),
+                      context.scope == changes.scope, context.isCurrent() else { return }
+                if changes.homeChanged { viewModel.reload(); selectedTab = .recipes }
+                if changes.communityChanged {
+                    globalExploreViewModel.configureVisibility(context: context)
+                    globalExploreViewModel.configure(homeId: homeID, selectedMealType: viewModel.selectedMealType)
+                    globalExploreViewModel.reload()
+                    if !changes.homeChanged { selectedTab = .explore }
+                }
+                NotificationCenter.default.post(name: .homeyMealsDidChange, object: nil,
+                    userInfo: ["homeID": homeID, "userID": changes.scope.userID])
+            }
+        }
         .confirmationDialog("Add Recipe", isPresented: $isAddRecipeOptionsPresented, titleVisibility: .visible) {
             Button("Create Manually") {
                 openAddRecipeRoute(.addMeal)
             }
+            Button("Scan Cookbook") { scanner = true }
             Button("Import from URL") {
                 openAddRecipeRoute(.importRecipeURL)
             }
@@ -529,8 +552,8 @@ struct MealsView: View {
                 MealQuickActionCard(title: "Pantry Suggestions", subtitle: "Coming soon", systemImage: "refrigerator.fill", accentColor: HomeyTheme.success) {
                     comingSoonMessage = "Pantry suggestions are coming in a future Meals phase."
                 }
-                MealQuickActionCard(title: "Scan Recipe", subtitle: "Coming soon", systemImage: "doc.viewfinder.fill", accentColor: HomeyTheme.peach) {
-                    comingSoonMessage = "Recipe scanning is coming in a future Meals phase."
+                MealQuickActionCard(title: "Scan Recipe", subtitle: "Scan a cookbook", systemImage: "doc.viewfinder.fill", accentColor: HomeyTheme.peach) {
+                    scanner = true
                 }
             }
             .frame(maxWidth: .infinity)

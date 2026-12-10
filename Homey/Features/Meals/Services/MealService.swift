@@ -4,10 +4,12 @@ import PostgREST
 import Supabase
 
 protocol MealServicing: AnyObject {
+    func markImportedRecipeSaved(importID: UUID, globalRecipeID: UUID) async throws
+    func markImportedRecipeSaved(importID: UUID, globalRecipeID: UUID, validate: @escaping @MainActor () async throws -> Void) async throws
+    func uploadMealPhoto(homeId: UUID, mealId: UUID, imageData: Data, fileExtension: String, validate: @escaping @MainActor () async throws -> Void) async throws -> MealPhoto
+
     func fetchMeals(homeId: UUID) async throws -> [Meal]
     func fetchMeal(id: UUID) async throws -> Meal
-    func createMeal(homeId: UUID, payload: CreateMealPayload) async throws -> Meal
-    func updateMeal(id: UUID, payload: UpdateMealPayload) async throws -> Meal
     func archiveMeal(id: UUID) async throws
     func deleteMeal(id: UUID) async throws
     func searchMeals(homeId: UUID, query: String) async throws -> [Meal]
@@ -24,12 +26,7 @@ protocol MealServicing: AnyObject {
     func removeMeal(mealId: UUID, fromCollectionId collectionId: UUID) async throws
     func fetchMeals(collectionId: UUID) async throws -> [Meal]
     func fetchRecipe(mealId: UUID) async throws -> MealRecipeDetails
-    func saveRecipe(mealId: UUID, recipe: MealRecipeDraft, ingredients: [RecipeIngredientDraft], steps: [RecipeStepDraft]) async throws -> MealRecipeDetails
-    func saveMealRecipe(homeId: UUID, mealId: UUID?, draft: MealEditorDraft, isDraft: Bool) async throws -> UUID
     func fetchImportedMeal(homeId: UUID, globalRecipeId: UUID) async throws -> Meal?
-    func saveImportedRecipe(homeId: UUID, draft: ImportedRecipeDraft) async throws -> ImportedRecipeSaveResult
-    func applyImportedRecipeMetadata(homeId: UUID, mealId: UUID, metadata: ImportedMealMetadata) async throws
-    func linkMealToGlobalRecipe(homeId: UUID, mealId: UUID, globalRecipeId: UUID) async throws
     func deleteRecipe(mealId: UUID) async throws
     func uploadMealPhoto(homeId: UUID, mealId: UUID, imageData: Data, fileExtension: String) async throws -> MealPhoto
     func deleteMealPhoto(photo: MealPhoto) async throws
@@ -73,47 +70,8 @@ final class MealService: ObservableObject, MealServicing {
                 .execute()
                 .value
         } catch {
-            logMealError(error, operation: "fetchMeal", mealId: id)
+
             throw MealServiceError.loadMealFailed
-        }
-    }
-
-    func createMeal(homeId: UUID, payload: CreateMealPayload) async throws -> Meal {
-        do {
-            let userId = try await authenticatedUserId()
-            let normalizedPayload = try normalizedCreateMealPayload(payload, homeId: homeId, userId: userId)
-            return try await client
-                .from("meals")
-                .insert(normalizedPayload)
-                .select()
-                .single()
-                .execute()
-                .value
-        } catch let error as MealServiceError {
-            throw error
-        } catch {
-            logMealError(error, operation: "createMeal", homeId: homeId)
-            throw MealServiceError.saveMealFailed
-        }
-    }
-
-    func updateMeal(id: UUID, payload: UpdateMealPayload) async throws -> Meal {
-        do {
-            let userId = try await authenticatedUserId()
-            let normalizedPayload = try normalizedUpdateMealPayload(payload, userId: userId)
-            return try await client
-                .from("meals")
-                .update(normalizedPayload)
-                .eq("id", value: id.uuidString)
-                .select()
-                .single()
-                .execute()
-                .value
-        } catch let error as MealServiceError {
-            throw error
-        } catch {
-            logMealError(error, operation: "updateMeal", mealId: id)
-            throw MealServiceError.saveMealFailed
         }
     }
 
@@ -122,11 +80,11 @@ final class MealService: ObservableObject, MealServicing {
             let userId = try await authenticatedUserId()
             try await client
                 .from("meals")
-                .update(UpdateMealPayload(isArchived: true, updatedBy: userId))
+                .update(ArchiveMealPayload(updatedBy: userId))
                 .eq("id", value: id.uuidString)
                 .execute()
         } catch {
-            logMealError(error, operation: "archiveMeal", mealId: id)
+
             throw MealServiceError.archiveMealFailed
         }
     }
@@ -139,15 +97,6 @@ final class MealService: ObservableObject, MealServicing {
             let futureReferences = eventReferences.future
             let pastReferences = eventReferences.past
             let staleDetails = eventReferences.staleDetails
-            let photoPaths = try await fetchMealPhotoPaths(mealId: id)
-
-            logMealDeletionPlan(
-                mealId: id,
-                futureReferences: futureReferences,
-                pastReferences: pastReferences,
-                staleDetails: staleDetails,
-                photoPaths: photoPaths
-            )
 
             for reference in futureReferences {
                 try await calendarService.deleteEvent(eventId: reference.detail.calendarEventId)
@@ -175,9 +124,9 @@ final class MealService: ObservableObject, MealServicing {
                 .execute()
             // TODO: Enqueue these paths through an authorized backend cleanup workflow
             // after database deletion. Storage objects remain; clients cannot delete them.
-            logRetainedMealPhotoStorage(paths: photoPaths, mealId: id)
+
         } catch {
-            logMealError(error, operation: "deleteMeal", mealId: id)
+
             if isMealStillReferencedError(error) {
                 throw MealServiceError.mealStillReferencedByPlanner
             }
@@ -206,7 +155,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "clear_home_meals_v2", homeId: homeId)
+
             throw MealServiceError.deleteMealFailed
         }
     }
@@ -243,7 +192,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "fetchFavoriteMeals", homeId: homeId)
+
             throw MealServiceError.loadFavoritesFailed
         }
     }
@@ -267,18 +216,11 @@ final class MealService: ObservableObject, MealServicing {
                 homeMealIds.contains(favorite.mealId) && memberUserIds.contains(favorite.userId)
             }
 
-            #if DEBUG
-            print("Auto Plan household favorites loaded")
-            print("selected_home_id: \(homeId.uuidString)")
-            print("member_count: \(memberUserIds.count)")
-            print("household_favorite_row_count: \(scopedFavorites.count)")
-            #endif
-
             return scopedFavorites
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "fetchHouseholdFavorites", homeId: homeId)
+
             throw MealServiceError.loadFavoritesFailed
         }
     }
@@ -303,7 +245,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "setFavorite", mealId: mealId)
+
             throw MealServiceError.updateFavoriteFailed
         }
     }
@@ -322,7 +264,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "isFavorite", mealId: mealId)
+
             throw MealServiceError.loadFavoritesFailed
         }
     }
@@ -339,7 +281,7 @@ final class MealService: ObservableObject, MealServicing {
                 .value
             return collections.sortedForMeals()
         } catch {
-            logMealError(error, operation: "fetchCollections", homeId: homeId)
+
             throw MealServiceError.loadCollectionsFailed
         }
     }
@@ -364,7 +306,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "createCollection", homeId: homeId)
+
             throw MealServiceError.saveCollectionFailed
         }
     }
@@ -384,7 +326,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "updateCollection", collectionId: id)
+
             throw MealServiceError.saveCollectionFailed
         }
     }
@@ -398,7 +340,7 @@ final class MealService: ObservableObject, MealServicing {
                 .eq("id", value: id.uuidString)
                 .execute()
         } catch {
-            logMealError(error, operation: "deleteCollection", collectionId: id)
+
             throw MealServiceError.deleteCollectionFailed
         }
     }
@@ -411,7 +353,7 @@ final class MealService: ObservableObject, MealServicing {
                 .upsert(CreateMealCollectionItemPayload(collectionId: collectionId, mealId: mealId))
                 .execute()
         } catch {
-            logMealError(error, operation: "addMealToCollection", mealId: mealId, collectionId: collectionId)
+
             throw MealServiceError.updateCollectionItemsFailed
         }
     }
@@ -426,7 +368,7 @@ final class MealService: ObservableObject, MealServicing {
                 .eq("meal_id", value: mealId.uuidString)
                 .execute()
         } catch {
-            logMealError(error, operation: "removeMealFromCollection", mealId: mealId, collectionId: collectionId)
+
             throw MealServiceError.updateCollectionItemsFailed
         }
     }
@@ -453,7 +395,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "fetchMealsForCollection", collectionId: collectionId)
+
             throw MealServiceError.loadMealsFailed
         }
     }
@@ -461,7 +403,7 @@ final class MealService: ObservableObject, MealServicing {
     func fetchRecipe(mealId: UUID) async throws -> MealRecipeDetails {
         do {
             try await requireAuthenticatedSession()
-            logMealLoadStage("fetch meal_recipes row", mealId: mealId)
+
             let recipes: [MealRecipe] = try await client
                 .from("meal_recipes")
                 .select()
@@ -471,17 +413,17 @@ final class MealService: ObservableObject, MealServicing {
                 .value
 
             guard let recipe = recipes.first else {
-                logMealLoadStage("meal_recipes row missing; continuing with empty recipe", mealId: mealId)
+
                 return MealRecipeDetails(recipe: nil, ingredients: [], steps: [])
             }
 
             if recipes.count > 1 {
-                logMealLoadStage("duplicate meal_recipes rows detected: \(recipes.count)", mealId: mealId, recipeId: recipe.id)
+
             }
 
             let loadedIngredients: [RecipeIngredient]
             do {
-                logMealLoadStage("fetch recipe ingredients", mealId: mealId, recipeId: recipe.id)
+
                 loadedIngredients = try await client
                     .from("recipe_ingredients")
                     .select()
@@ -490,13 +432,13 @@ final class MealService: ObservableObject, MealServicing {
                     .execute()
                     .value
             } catch {
-                logMealError(error, operation: "fetchRecipeIngredients", mealId: mealId, recipeId: recipe.id)
+
                 throw MealServiceError.ingredientLoadFailed
             }
 
             let loadedSteps: [RecipeStep]
             do {
-                logMealLoadStage("fetch recipe steps", mealId: mealId, recipeId: recipe.id)
+
                 loadedSteps = try await client
                     .from("recipe_steps")
                     .select()
@@ -505,7 +447,7 @@ final class MealService: ObservableObject, MealServicing {
                     .execute()
                     .value
             } catch {
-                logMealError(error, operation: "fetchRecipeSteps", mealId: mealId, recipeId: recipe.id)
+
                 throw MealServiceError.stepLoadFailed
             }
 
@@ -514,144 +456,13 @@ final class MealService: ObservableObject, MealServicing {
                 ingredients: loadedIngredients.sortedForRecipeIngredients(),
                 steps: loadedSteps.sortedForRecipeSteps()
             )
-            logMealLoadStage("map database models into MealEditorDraft", mealId: mealId, recipeId: recipe.id)
+
             return details
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "fetchRecipe", mealId: mealId)
+
             throw MealServiceError.loadRecipeFailed
-        }
-    }
-
-    func saveRecipe(mealId: UUID, recipe: MealRecipeDraft, ingredients: [RecipeIngredientDraft], steps: [RecipeStepDraft]) async throws -> MealRecipeDetails {
-        do {
-            try await requireAuthenticatedSession()
-            try validateRecipeDraft(recipe, ingredients: ingredients, steps: steps)
-            try await deleteRecipe(mealId: mealId)
-
-            let recipePayload = CreateMealRecipePayload(
-                mealId: mealId,
-                instructionsNotes: normalizedOptionalString(recipe.notes),
-                yieldText: recipe.servings.map(String.init(describing:))
-            )
-            let savedRecipe: MealRecipe = try await client
-                .from("meal_recipes")
-                .insert(recipePayload)
-                .select()
-                .single()
-                .execute()
-                .value
-
-            let ingredientPayloads = ingredients.map {
-                CreateRecipeIngredientPayload(
-                    recipeId: savedRecipe.id,
-                    sectionName: nil,
-                    ingredientName: $0.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                    quantity: $0.quantity,
-                    unit: normalizedOptionalString($0.unit),
-                    preparation: nil,
-                    notes: normalizedOptionalString($0.notes),
-                    sortOrder: $0.sortOrder,
-                    isOptional: $0.isOptional
-                )
-            }
-            let stepPayloads = steps.map {
-                CreateRecipeStepPayload(
-                    recipeId: savedRecipe.id,
-                    instruction: $0.instruction.trimmingCharacters(in: .whitespacesAndNewlines),
-                    stepNumber: $0.sortOrder,
-                    timerMinutes: $0.durationMinutes,
-                    photoPath: nil
-                )
-            }
-
-            let savedIngredients: [RecipeIngredient]
-            if ingredientPayloads.isEmpty {
-                savedIngredients = []
-            } else {
-                savedIngredients = try await client
-                    .from("recipe_ingredients")
-                    .insert(ingredientPayloads)
-                    .select()
-                    .execute()
-                    .value
-            }
-
-            let savedSteps: [RecipeStep]
-            if stepPayloads.isEmpty {
-                savedSteps = []
-            } else {
-                savedSteps = try await client
-                    .from("recipe_steps")
-                    .insert(stepPayloads)
-                    .select()
-                    .execute()
-                    .value
-            }
-
-            return MealRecipeDetails(
-                recipe: savedRecipe,
-                ingredients: savedIngredients.sortedForRecipeIngredients(),
-                steps: savedSteps.sortedForRecipeSteps()
-            )
-        } catch let error as MealServiceError {
-            throw error
-        } catch {
-            logMealError(error, operation: "saveRecipe", mealId: mealId)
-            throw MealServiceError.saveRecipeFailed
-        }
-    }
-
-    func saveMealRecipe(homeId: UUID, mealId: UUID?, draft: MealEditorDraft, isDraft: Bool) async throws -> UUID {
-        var parameters: SaveMealRecipeParameters?
-        do {
-            try await requireAuthenticatedSession()
-            parameters = try saveMealRecipeParameters(homeId: homeId, mealId: mealId, draft: draft, isDraft: isDraft)
-
-            #if DEBUG
-            print("Calling RPC save_meal_recipe")
-            print("requested_home_id: \(homeId.uuidString)")
-            if let mealId {
-                print("requested_meal_id: \(mealId.uuidString)")
-            } else {
-                print("requested_meal_id: null")
-            }
-            print("requested_is_draft: \(isDraft)")
-            if let parameters {
-                print("request_payload: \(debugPayloadDescription(parameters))")
-            }
-            #endif
-
-            guard let parameters else {
-                throw MealServiceError.saveMealFailed
-            }
-
-            return try await client
-                .rpc("save_meal_recipe", params: parameters)
-                .execute()
-                .value
-        } catch let error as MealServiceError {
-            logMealError(
-                error,
-                operation: "save_meal_recipe_preflight",
-                rpcName: "save_meal_recipe",
-                homeId: homeId,
-                mealId: mealId,
-                isDraft: isDraft
-            )
-            throw error
-        } catch {
-            logMealError(
-                error,
-                operation: "save_meal_recipe",
-                rpcName: "save_meal_recipe",
-                homeId: homeId,
-                mealId: mealId,
-                isDraft: isDraft,
-                payloadDescription: parameters.map { debugPayloadDescription($0) }
-            )
-            throw MealServiceError.saveMealFailed
         }
     }
 
@@ -682,115 +493,8 @@ final class MealService: ObservableObject, MealServicing {
                 .value
             return originMeals.first
         } catch {
-            logMealError(error, operation: "fetchImportedMeal", homeId: homeId)
+
             throw MealServiceError.loadMealFailed
-        }
-    }
-
-    func saveImportedRecipe(homeId: UUID, draft: ImportedRecipeDraft) async throws -> ImportedRecipeSaveResult {
-        do {
-            if let globalRecipeId = draft.globalRecipeId,
-               let existingMeal = try await fetchImportedMeal(homeId: homeId, globalRecipeId: globalRecipeId) {
-                return .alreadyExists(existingMeal)
-            }
-
-            let mealDraft = try draft.makeMealEditorDraft()
-            let mealId = try await saveMealRecipe(homeId: homeId, mealId: nil, draft: mealDraft, isDraft: false)
-            let userId = try await authenticatedUserId()
-            let metadataPayload = UpdateMealPayload(
-                sourceName: draft.sourceDisplayName,
-                sourceURL: draft.originalUrl,
-                sourceType: "url",
-                originGlobalRecipeId: draft.globalRecipeId,
-                globalRecipeId: draft.globalRecipeId,
-                importedAt: Date(),
-                updatedBy: userId
-            )
-
-            do {
-                try await client
-                    .from("meals")
-                    .update(metadataPayload)
-                    .eq("id", value: mealId.uuidString)
-                    .execute()
-            } catch {
-                if let globalRecipeId = draft.globalRecipeId,
-                   let existingMeal = try? await fetchImportedMeal(homeId: homeId, globalRecipeId: globalRecipeId) {
-                    return .alreadyExists(existingMeal)
-                }
-                throw error
-            }
-
-            if let globalRecipeId = draft.globalRecipeId {
-                try await markRecipeImportSaved(importId: draft.importId, globalRecipeId: globalRecipeId)
-            }
-            return .saved(mealId)
-        } catch let error as MealServiceError {
-            logMealError(error, operation: "saveImportedRecipe", homeId: homeId)
-            throw error
-        } catch {
-            logMealError(error, operation: "saveImportedRecipe", homeId: homeId)
-            throw MealServiceError.saveMealFailed
-        }
-    }
-
-    func applyImportedRecipeMetadata(homeId: UUID, mealId: UUID, metadata: ImportedMealMetadata) async throws {
-        do {
-            if let globalRecipeId = metadata.globalRecipeId,
-               let existingMeal = try await fetchImportedMeal(homeId: homeId, globalRecipeId: globalRecipeId),
-               existingMeal.id != mealId {
-                throw MealServiceError.duplicateImportedRecipe
-            }
-
-            let userId = try await authenticatedUserId()
-            let metadataPayload = UpdateMealPayload(
-                sourceName: metadata.sourceDisplayName,
-                sourceURL: metadata.originalURL,
-                sourceType: "url",
-                originGlobalRecipeId: metadata.globalRecipeId,
-                globalRecipeId: metadata.globalRecipeId,
-                importedAt: Date(),
-                updatedBy: userId
-            )
-
-            try await client
-                .from("meals")
-                .update(metadataPayload)
-                .eq("id", value: mealId.uuidString)
-                .execute()
-
-            if let globalRecipeId = metadata.globalRecipeId {
-                try await markRecipeImportSaved(importId: metadata.importId, globalRecipeId: globalRecipeId)
-            }
-        } catch let error as MealServiceError {
-            logMealError(error, operation: "applyImportedRecipeMetadata", homeId: homeId, mealId: mealId)
-            throw error
-        } catch {
-            logMealError(error, operation: "applyImportedRecipeMetadata", homeId: homeId, mealId: mealId)
-            throw MealServiceError.saveMealFailed
-        }
-    }
-
-    func linkMealToGlobalRecipe(homeId: UUID, mealId: UUID, globalRecipeId: UUID) async throws {
-        do {
-            let userId = try await authenticatedUserId()
-            let metadataPayload = UpdateMealPayload(
-                originGlobalRecipeId: globalRecipeId,
-                updatedBy: userId
-            )
-
-            try await client
-                .from("meals")
-                .update(metadataPayload)
-                .eq("id", value: mealId.uuidString)
-                .eq("home_id", value: homeId.uuidString)
-                .execute()
-        } catch let error as MealServiceError {
-            logMealError(error, operation: "linkMealToGlobalRecipe", homeId: homeId, mealId: mealId)
-            throw error
-        } catch {
-            logMealError(error, operation: "linkMealToGlobalRecipe", homeId: homeId, mealId: mealId)
-            throw MealServiceError.saveMealFailed
         }
     }
 
@@ -823,17 +527,28 @@ final class MealService: ObservableObject, MealServicing {
                 .eq("meal_id", value: mealId.uuidString)
                 .execute()
         } catch {
-            logMealError(error, operation: "deleteRecipe", mealId: mealId)
+
             throw MealServiceError.deleteRecipeFailed
         }
     }
 
     func uploadMealPhoto(homeId: UUID, mealId: UUID, imageData: Data, fileExtension: String) async throws -> MealPhoto {
+        do {
+            return try await uploadMealPhoto(homeId: homeId, mealId: mealId, imageData: imageData, fileExtension: fileExtension, validate: {})
+        } catch is CancellationError {
+            // Preserve the legacy API's existing error contract.
+            throw MealServiceError.uploadPhotoFailed
+        }
+    }
+
+    func uploadMealPhoto(homeId: UUID, mealId: UUID, imageData: Data, fileExtension: String, validate: @escaping @MainActor () async throws -> Void) async throws -> MealPhoto {
         var objectPath: String?
         let contentType = "image/jpeg"
         let normalizedExtension = normalizedFileExtension(fileExtension)
         do {
+            try await validate()
             let userId = try await authenticatedUserId()
+            try await validate()
             guard !imageData.isEmpty else {
                 throw MealServiceError.invalidPhotoData
             }
@@ -844,17 +559,6 @@ final class MealService: ObservableObject, MealServicing {
                 photoId: photoId,
                 fileExtension: normalizedExtension
             )
-
-            #if DEBUG
-            print("Meal photo upload started")
-            print("bucket: \(imageBucket)")
-            print("home_id: \(homeId.uuidString)")
-            print("persisted_meal_id: \(mealId.uuidString)")
-            print("path: \(objectPath ?? "")")
-            print("file_extension: \(normalizedExtension)")
-            print("mime_type: \(contentType)")
-            print("compressed_bytes: \(imageData.count)")
-            #endif
 
             try await client.storage
                 .from(imageBucket)
@@ -868,9 +572,7 @@ final class MealService: ObservableObject, MealServicing {
                     )
                 )
 
-            #if DEBUG
-            print("upload_succeeded")
-            #endif
+            try await validate()
 
             let uploadedPath = objectPath ?? ""
             let photoPayload = CreateMealPhotoPayload(
@@ -882,24 +584,20 @@ final class MealService: ObservableObject, MealServicing {
                 uploadedBy: userId
             )
             do {
-                return try await client
+                let saved: MealPhoto = try await client
                     .from("meal_photos")
                     .insert(photoPayload)
                     .select()
                     .single()
                     .execute()
                     .value
-            } catch {
-                logMealError(
-                    error,
-                    operation: "meal_photo_metadata_insert_nonfatal",
-                    homeId: homeId,
-                    mealId: mealId,
-                    payloadDescription: "bucket=\(imageBucket), objectPath=\(uploadedPath), fileExtension=\(normalizedExtension), contentType=\(contentType), imageDataBytes=\(imageData.count)"
-                )
-                #if DEBUG
-                print("meal_photo_metadata_insert_failed_nonfatal")
-                #endif
+                try await validate()
+                return saved
+            } catch is CancellationError { throw CancellationError() }
+              catch let error as RecipeSaveOwnerError { throw error }
+              catch {
+                try await validate()
+
                 return MealPhoto(
                     id: photoId,
                     mealId: mealId,
@@ -914,23 +612,13 @@ final class MealService: ObservableObject, MealServicing {
                     updatedAt: Date()
                 )
             }
-        } catch let error as MealServiceError {
-            logMealError(
-                error,
-                operation: "uploadMealPhoto_preflight",
-                homeId: homeId,
-                mealId: mealId,
-                payloadDescription: "bucket=\(imageBucket), objectPath=\(objectPath ?? "nil"), fileExtension=\(normalizedExtension), contentType=\(contentType), imageDataBytes=\(imageData.count)"
-            )
+        } catch is CancellationError { throw CancellationError() }
+          catch let error as RecipeSaveOwnerError { throw error }
+          catch let error as MealServiceError {
+
             throw error
         } catch {
-            logMealError(
-                error,
-                operation: "uploadMealPhoto",
-                homeId: homeId,
-                mealId: mealId,
-                payloadDescription: "bucket=\(imageBucket), objectPath=\(objectPath ?? "nil"), fileExtension=\(normalizedExtension), contentType=\(contentType), imageDataBytes=\(imageData.count)"
-            )
+
             throw MealServiceError.uploadPhotoFailed
         }
     }
@@ -946,9 +634,9 @@ final class MealService: ObservableObject, MealServicing {
                 .execute()
             // TODO: Enqueue photo.path through authorized backend cleanup after metadata
             // deletion, with a reference check before removing the Storage object.
-            logRetainedMealPhotoStorage(paths: [photo.path], mealId: photo.mealId)
+
         } catch {
-            logMealError(error, operation: "deleteMealPhoto", homeId: photo.homeId, mealId: photo.mealId)
+
             throw MealServiceError.deletePhotoFailed
         }
     }
@@ -966,7 +654,7 @@ final class MealService: ObservableObject, MealServicing {
         } catch let error as MealServiceError {
             throw error
         } catch {
-            logMealError(error, operation: "createSignedMealPhotoURL")
+
             throw MealServiceError.loadPhotoFailed
         }
     }
@@ -1016,9 +704,22 @@ final class MealService: ObservableObject, MealServicing {
             try await channel.subscribeWithError()
             return MealRealtimeSubscription(channel: channel, listenerTasks: listenerTasks)
         } catch {
-            logMealError(error, operation: "meals_realtime_subscribe", homeId: homeId)
+
             throw MealServiceError.realtimeSubscriptionFailed
         }
+    }
+
+    func markImportedRecipeSaved(importID: UUID, globalRecipeID: UUID) async throws {
+        try await requireAuthenticatedSession()
+        try await markRecipeImportSaved(importId: importID, globalRecipeId: globalRecipeID)
+    }
+
+    func markImportedRecipeSaved(importID: UUID, globalRecipeID: UUID, validate: @escaping @MainActor () async throws -> Void) async throws {
+        try await validate()
+        try await requireAuthenticatedSession()
+        try await validate()
+        try await markRecipeImportSaved(importId: importID, globalRecipeId: globalRecipeID)
+        try await validate()
     }
 
     private func markRecipeImportSaved(importId: UUID, globalRecipeId: UUID) async throws {
@@ -1100,15 +801,6 @@ final class MealService: ObservableObject, MealServicing {
         return calendar.startOfDay(for: Date())
     }
 
-    private func fetchMealPhotoPaths(mealId: UUID) async throws -> [String] {
-        let photos: [MealPhoto] = try await client
-            .from("meal_photos")
-            .select()
-            .eq("meal_id", value: mealId.uuidString)
-            .execute()
-            .value
-        return photos.map(\.path).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    }
 
     private func deleteMealEventDetail(calendarEventId: UUID) async throws {
         try await client
@@ -1142,66 +834,6 @@ final class MealService: ObservableObject, MealServicing {
             .execute()
     }
 
-    private func logRetainedMealPhotoStorage(paths: [String], mealId: UUID) {
-        guard !paths.isEmpty else { return }
-
-        #if DEBUG
-        print("Meal photo Storage objects retained; backend cleanup is not implemented")
-        print("meal_id: \(mealId.uuidString)")
-        print("retained_storage_paths: \(paths.joined(separator: ", "))")
-        #endif
-    }
-
-    private func normalizedCreateMealPayload(_ payload: CreateMealPayload, homeId: UUID, userId: UUID) throws -> CreateMealPayload {
-        let normalizedName = try normalizedRequiredName(payload.name, error: .emptyMealName)
-        return CreateMealPayload(
-            homeId: homeId,
-            name: normalizedName,
-            description: normalizedOptionalString(payload.description),
-            mealTypes: payload.mealTypes,
-            cuisine: normalizedOptionalString(payload.cuisine),
-            difficulty: payload.difficulty,
-            prepTimeMinutes: payload.prepTimeMinutes,
-            cookTimeMinutes: payload.cookTimeMinutes,
-            servings: payload.servings,
-            primaryPhotoPath: normalizedOptionalString(payload.primaryPhotoPath),
-            sourceName: normalizedOptionalString(payload.sourceName),
-            sourceURL: normalizedOptionalString(payload.sourceURL),
-            notes: normalizedOptionalString(payload.notes),
-            tags: normalizedTags(payload.tags),
-            isArchived: payload.isArchived,
-            createdBy: userId,
-            updatedBy: userId
-        )
-    }
-
-    private func normalizedUpdateMealPayload(_ payload: UpdateMealPayload, userId: UUID) throws -> UpdateMealPayload {
-        if let name = payload.name, name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw MealServiceError.emptyMealName
-        }
-        return UpdateMealPayload(
-            name: payload.name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
-            description: normalizedOptionalString(payload.description),
-            mealTypes: payload.mealTypes,
-            cuisine: normalizedOptionalString(payload.cuisine),
-            difficulty: payload.difficulty,
-            prepTimeMinutes: payload.prepTimeMinutes,
-            cookTimeMinutes: payload.cookTimeMinutes,
-            servings: payload.servings,
-            primaryPhotoPath: normalizedOptionalString(payload.primaryPhotoPath),
-            sourceName: normalizedOptionalString(payload.sourceName),
-            sourceURL: normalizedOptionalString(payload.sourceURL),
-            sourceType: normalizedOptionalString(payload.sourceType),
-            originGlobalRecipeId: payload.originGlobalRecipeId,
-            globalRecipeId: payload.globalRecipeId,
-            importedAt: payload.importedAt,
-            notes: normalizedOptionalString(payload.notes),
-            tags: payload.tags.map(normalizedTags),
-            isArchived: payload.isArchived,
-            updatedBy: userId
-        )
-    }
-
     private func normalizedCreateCollectionPayload(homeId: UUID, name: String, description: String?, iconName: String?, userId: UUID) throws -> CreateMealCollectionPayload {
         CreateMealCollectionPayload(
             homeId: homeId,
@@ -1225,85 +857,6 @@ final class MealService: ObservableObject, MealServicing {
         )
     }
 
-    private func saveMealRecipeParameters(homeId: UUID, mealId: UUID?, draft: MealEditorDraft, isDraft: Bool) throws -> SaveMealRecipeParameters {
-        let normalizedName = try normalizedRequiredName(draft.name, error: .emptyMealName)
-        return SaveMealRecipeParameters(
-            requestedHomeId: homeId,
-            requestedMealId: mealId,
-            requestedName: normalizedName,
-            requestedDescription: normalizedOptionalString(draft.description),
-            requestedMealTypes: draft.mealTypes.map(\.rawValue),
-            requestedCuisine: normalizedOptionalString(draft.cuisine),
-            requestedDifficulty: draft.difficulty?.rawValue,
-            requestedPrepTimeMinutes: draft.prepTimeMinutes,
-            requestedCookTimeMinutes: draft.cookTimeMinutes,
-            requestedServings: draft.servings,
-            requestedPrimaryPhotoPath: normalizedOptionalString(draft.primaryPhotoPath),
-            requestedSourceName: normalizedOptionalString(draft.sourceName),
-            requestedSourceURL: normalizedOptionalString(draft.sourceURL),
-            requestedNotes: normalizedOptionalString(draft.notes),
-            requestedTags: normalizedTags(draft.tags),
-            requestedIsDraft: isDraft,
-            requestedIngredients: try buildSaveIngredients(from: draft.ingredients),
-            requestedSteps: try buildSaveSteps(from: draft.steps)
-        )
-    }
-
-    private func buildSaveIngredients(from ingredients: [MealEditorIngredient]) throws -> [SaveMealRecipeIngredient] {
-        try ingredients.enumerated().compactMap { index, ingredient in
-            let name = ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let hasContent = !name.isEmpty
-                || !ingredient.quantityText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !ingredient.unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !ingredient.preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !ingredient.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            guard hasContent else { return nil }
-            guard !name.isEmpty else { throw MealServiceError.emptyIngredientName }
-
-            return SaveMealRecipeIngredient(
-                sectionName: normalizedOptionalString(ingredient.sectionName),
-                ingredientName: name,
-                quantity: try Self.decimalFromQuantityText(ingredient.quantityText),
-                unit: normalizedOptionalString(ingredient.unit),
-                preparation: normalizedOptionalString(ingredient.preparation),
-                notes: normalizedOptionalString(ingredient.notes),
-                sortOrder: index + 1,
-                isOptional: ingredient.isOptional
-            )
-        }
-    }
-
-    private func buildSaveSteps(from steps: [MealEditorStep]) throws -> [SaveMealRecipeStep] {
-        try steps.enumerated().compactMap { index, step in
-            let instruction = step.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-            let timerText = step.timerMinutesText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !instruction.isEmpty || !timerText.isEmpty else { return nil }
-            guard !instruction.isEmpty else { throw MealServiceError.emptyRecipeStep }
-            let timerMinutes = try optionalPositiveInt(from: timerText, error: .invalidMealTime)
-            return SaveMealRecipeStep(
-                stepNumber: index + 1,
-                instruction: instruction,
-                timerMinutes: timerMinutes,
-                photoPath: normalizedOptionalString(step.photoPath)
-            )
-        }
-    }
-
-    private func validateRecipeDraft(_ recipe: MealRecipeDraft, ingredients: [RecipeIngredientDraft], steps: [RecipeStepDraft]) throws {
-        for ingredient in ingredients where ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw MealServiceError.emptyIngredientName
-        }
-        for step in steps where step.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw MealServiceError.emptyRecipeStep
-        }
-        if let prep = recipe.prepTimeMinutes, prep < 0 {
-            throw MealServiceError.invalidMealTime
-        }
-        if let cook = recipe.cookTimeMinutes, cook < 0 {
-            throw MealServiceError.invalidMealTime
-        }
-    }
-
     private func normalizedRequiredName(_ value: String, error: MealServiceError) throws -> String {
         let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedValue.isEmpty else {
@@ -1315,53 +868,6 @@ final class MealService: ObservableObject, MealServicing {
     private func normalizedOptionalString(_ value: String?) -> String? {
         let trimmedValue = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmedValue.isEmpty ? nil : trimmedValue
-    }
-
-    private func normalizedTags(_ tags: [String]) -> [String] {
-        Array(Set(tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }))
-            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-    }
-
-    private func optionalPositiveInt(from value: String, error: MealServiceError) throws -> Int? {
-        let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedValue.isEmpty else { return nil }
-        guard let intValue = Int(trimmedValue), intValue >= 0 else {
-            throw error
-        }
-        return intValue
-    }
-
-    static func decimalFromQuantityText(_ value: String) throws -> Decimal? {
-        let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedValue.isEmpty else { return nil }
-
-        if let decimal = Decimal(string: trimmedValue, locale: Locale(identifier: "en_US_POSIX")) {
-            return decimal
-        }
-
-        let parts = trimmedValue.split(separator: " ").map(String.init)
-        if parts.count == 2,
-           let whole = Decimal(string: parts[0], locale: Locale(identifier: "en_US_POSIX")),
-           let fraction = decimalFromFraction(parts[1]) {
-            return whole + fraction
-        }
-
-        if let fraction = decimalFromFraction(trimmedValue) {
-            return fraction
-        }
-
-        throw MealServiceError.invalidQuantity
-    }
-
-    private static func decimalFromFraction(_ value: String) -> Decimal? {
-        let parts = value.split(separator: "/")
-        guard parts.count == 2,
-              let numerator = Decimal(string: String(parts[0]), locale: Locale(identifier: "en_US_POSIX")),
-              let denominator = Decimal(string: String(parts[1]), locale: Locale(identifier: "en_US_POSIX")),
-              denominator != 0 else {
-            return nil
-        }
-        return numerator / denominator
     }
 
     private func mealPhotoPath(homeId: UUID, mealId: UUID, photoId: UUID, fileExtension: String) -> String {
@@ -1402,119 +908,6 @@ final class MealService: ObservableObject, MealServicing {
         return combined.contains("23503") || combined.contains("meal_event_details_meal_id_fkey")
     }
 
-    private func logMealDeletionPlan(
-        mealId: UUID,
-        futureReferences: [MealDeleteEventReference],
-        pastReferences: [MealDeleteEventReference],
-        staleDetails: [MealEventDetail],
-        photoPaths: [String]
-    ) {
-        #if DEBUG
-        print("========== MEAL DELETE PLAN ==========")
-        print("meal_id: \(mealId.uuidString)")
-        print("future_reference_count: \(futureReferences.count)")
-        print("past_reference_count: \(pastReferences.count)")
-        print("stale_detail_count: \(staleDetails.count)")
-        print("photo_storage_object_count: \(photoPaths.count)")
-        print("future_calendar_event_ids: \(futureReferences.map { $0.detail.calendarEventId.uuidString }.joined(separator: ", "))")
-        print("past_calendar_event_ids: \(pastReferences.map { $0.detail.calendarEventId.uuidString }.joined(separator: ", "))")
-        print("stale_calendar_event_ids: \(staleDetails.map { $0.calendarEventId.uuidString }.joined(separator: ", "))")
-        print("======================================")
-        #endif
-    }
-
-    private func logMealError(
-        _ error: Error,
-        operation: String,
-        rpcName: String? = nil,
-        homeId: UUID? = nil,
-        mealId: UUID? = nil,
-        recipeId: UUID? = nil,
-        collectionId: UUID? = nil,
-        isDraft: Bool? = nil,
-        payloadDescription: String? = nil
-    ) {
-        #if DEBUG
-        print("========== MEAL OPERATION FAILED ==========")
-        print("operation: \(operation)")
-        if let rpcName { print("rpc_name: \(rpcName)") }
-        if let homeId { print("home_id: \(homeId.uuidString)") }
-        if let mealId { print("meal_id: \(mealId.uuidString)") }
-        if let recipeId { print("recipe_id: \(recipeId.uuidString)") }
-        if let collectionId { print("collection_id: \(collectionId.uuidString)") }
-        if let isDraft { print("is_draft: \(isDraft)") }
-        if let payloadDescription { print("request_payload: \(payloadDescription)") }
-        print("localizedDescription: \(error.localizedDescription)")
-        print(String(reflecting: error))
-        if let postgrestError = error as? PostgrestError {
-            print("PostgREST code: \(postgrestError.code ?? "")")
-            print("PostgREST message: \(postgrestError.message)")
-            print("PostgREST detail: \(postgrestError.detail ?? "")")
-            print("PostgREST hint: \(postgrestError.hint ?? "")")
-        }
-        logDecodingErrorDetails(error)
-        print("===========================================")
-        #endif
-    }
-
-    private func logMealLoadStage(_ stage: String, mealId: UUID, recipeId: UUID? = nil) {
-        #if DEBUG
-        print("========== MEAL EDIT LOAD STAGE ==========")
-        print("stage: \(stage)")
-        print("meal_id: \(mealId.uuidString)")
-        if let recipeId {
-            print("recipe_id: \(recipeId.uuidString)")
-        }
-        print("==========================================")
-        #endif
-    }
-
-    private func logDecodingErrorDetails(_ error: Error) {
-        #if DEBUG
-        guard let decodingError = error as? DecodingError else { return }
-        switch decodingError {
-        case .typeMismatch(let type, let context):
-            print("DecodingError: typeMismatch \(type)")
-            print("codingPath: \(context.codingPath.map(\.stringValue).joined(separator: "."))")
-            print("debugDescription: \(context.debugDescription)")
-            if let underlyingError = context.underlyingError {
-                print("underlyingError: \(String(reflecting: underlyingError))")
-            }
-        case .valueNotFound(let type, let context):
-            print("DecodingError: valueNotFound \(type)")
-            print("codingPath: \(context.codingPath.map(\.stringValue).joined(separator: "."))")
-            print("debugDescription: \(context.debugDescription)")
-        case .keyNotFound(let key, let context):
-            print("DecodingError: keyNotFound \(key.stringValue)")
-            print("codingPath: \(context.codingPath.map(\.stringValue).joined(separator: "."))")
-            print("debugDescription: \(context.debugDescription)")
-        case .dataCorrupted(let context):
-            print("DecodingError: dataCorrupted")
-            print("codingPath: \(context.codingPath.map(\.stringValue).joined(separator: "."))")
-            print("debugDescription: \(context.debugDescription)")
-            if let underlyingError = context.underlyingError {
-                print("underlyingError: \(String(reflecting: underlyingError))")
-            }
-        @unknown default:
-            print("DecodingError: \(String(reflecting: decodingError))")
-        }
-        #endif
-    }
-
-    private func debugPayloadDescription<T: Encodable>(_ payload: T) -> String {
-        #if DEBUG
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let data = try encoder.encode(payload)
-            return String(data: data, encoding: .utf8) ?? "<payload encoding produced non-UTF8 data>"
-        } catch {
-            return "<unable to encode payload for debug logging: \(String(reflecting: error))>"
-        }
-        #else
-        return ""
-        #endif
-    }
 }
 
 private struct MealDeleteEventReferences {

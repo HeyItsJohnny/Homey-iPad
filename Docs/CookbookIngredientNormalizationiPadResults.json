@@ -1,0 +1,228 @@
+{
+  "date": "2026-12-06",
+  "project": "Homey-iPad",
+  "shared_endpoint": "homey-cookbook-extractor",
+  "read_only_deployment_metadata": {
+    "project": "czddjigvnliclcjyxqoc",
+    "status": "ACTIVE",
+    "version": 3,
+    "verify_jwt": true
+  },
+  "matching_primary_iphone_cases": 31,
+  "original_iphone_assertions_ported": 206,
+  "original_ocr_ui": "hidden; internal evidence retained",
+  "archive_created": false,
+  "ipa_exported": false,
+  "uploaded": false,
+  "hosted_mutations": false,
+  "paid_ai_tests": false,
+  "simulator_runtime": false,
+  "preserved_configuration": {
+    "Homey.xcodeproj/project.pbxproj": "6da177c6ef1cfa81928de096fb7d05eceba996cecc426eeb20090050c5ef17e9",
+    "Homey.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": "560c4b5b3b1657ff5cbb440cb6918a93b43448bf16e0fa19cf13b7e434fafa0d",
+    "Homey/Homey.entitlements": "6230087d7ed53babd1a872dcd39007e54f57c64fe38656405c6eb81da8aab85d"
+  },
+  "suites": {
+    "ingredients": {
+      "log": "/tmp/homey-ipad-normalization-ingredients.log",
+      "sha256": "a36e4758e4ba78e312b46dba5dfd0d880d4f3ce105b99801143b760d2d05c01f",
+      "results": [
+        "PASS: 229 ingredient normalization, OCR, raw evidence, field overlap, steps, public/private and V2 edit/save/reload assertions",
+        "PASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment",
+        "PASS: persistent labels, wrapping/default keyboard, adaptive body typography, internal evidence only, no parser on typing/render/save, protected edited drafts"
+      ]
+    },
+    "v2": {
+      "log": "/tmp/homey-ipad-normalization-v2.log",
+      "sha256": "7d07a0015d2b1eae13dde425e7f3f1f857477198a786c841970d774174d8d58f",
+      "results": [
+        "PASS: 81 V2 contract and capability assertions",
+        "PASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment"
+      ]
+    },
+    "coordinator": {
+      "log": "/tmp/homey-ipad-normalization-coordinator.log",
+      "sha256": "77ad18cf783d48e60342a6e355ad062fe6ae75d131b85ec39365145fabf60b38",
+      "results": [
+        "PASS: 55 V2 save-owner lifecycle assertions",
+        "PASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment"
+      ]
+    },
+    "editor": {
+      "log": "/tmp/homey-ipad-normalization-editor.log",
+      "sha256": "a96cc1b04dc061cccf0aa59bc0371cc9e735f2382d0d1fa5064bec1e9976b38b",
+      "results": [
+        "PASS: 30 actual editor routing and partial-save assertions",
+        "PASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment"
+      ]
+    },
+    "visibility": {
+      "log": "/tmp/homey-ipad-normalization-visibility.log",
+      "sha256": "0c54eba64314e345dfd78c48e58cb5f25f8495d83755afb5a411023c250cd075",
+      "results": [
+        "PASS: 52 Community visibility, confirmation, query, DELETE and stale-state assertions",
+        "PASS: creator confirmation, management, detail/lifecycle gating, V2 enabled and no Community DELETE"
+      ]
+    },
+    "scanner": {
+      "log": "/tmp/homey-ipad-normalization-scanner.log",
+      "sha256": "e6a2ad91e694aa2196643439b498fa07be8b650d399893f50a9292377287fd64",
+      "results": [
+        "PASS: 69 scanner queue/OCR/image/lookup/review/privacy/save/retry/scope assertions; no network or paid AI",
+        "PASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment"
+      ]
+    }
+  },
+  "builds": {
+    "debug": {
+      "success": true,
+      "action": "build",
+      "destination": "generic/platform=iOS",
+      "signing_allowed": false,
+      "log": "/tmp/homey-ipad-normalization-debug.log",
+      "sha256": "c3e3d9c07fb6272260c444baae2e98933b54b89a854afa102b83a5267565dca8",
+      "warnings": [
+        "     |                  `- warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "     |                  `- warning: main actor-isolated conformance of 'ChoreOccurrence' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "    |                                                                                        `- warning: call to main actor-isolated initializer 'init(trip:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "    |                                               `- warning: call to main actor-isolated initializer 'init(idea:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "    |                                    `- warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "   |                                                                                                          `- warning: 'init()' was deprecated in iOS 26.0: Use init(windowScene:) instead. [#DeprecatedDeclaration]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Calendar/Services/GoogleCalendarWebSession.swift:10:106: warning: 'init()' was deprecated in iOS 26.0: Use init(windowScene:) instead. [#DeprecatedDeclaration]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:1202:18: warning: main actor-isolated conformance of 'ChoreOccurrence' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:168:18: warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:288:18: warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:96:18: warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/Trips2Service.swift:67:36: warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/Trips2Service.swift:75:36: warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/Trips2Service.swift:81:36: warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/TripsView.swift:303:47: warning: call to main actor-isolated initializer 'init(idea:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/TripsView.swift:303:88: warning: call to main actor-isolated initializer 'init(trip:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "2026-12-06 23:19:14.362 appintentsmetadataprocessor[76179:5040186] warning: Metadata extraction skipped, no AppIntents.framework dependency found",
+        "warning: 'UIRequiresFullScreen' has been deprecated starting in iOS 26.0 and will be ignored in a future release. See the UIRequiresFullScreen documentation for more details. (in target 'Homey' from project 'Homey')"
+      ],
+      "artifact": {
+        "CFBundleIdentifier": "JohnnyLaroco.HomeyiPad",
+        "CFBundleShortVersionString": "1.0.0",
+        "CFBundleVersion": "12",
+        "MinimumOSVersion": "27.0",
+        "UIDeviceFamily": [
+          2
+        ],
+        "NSCameraUsageDescription": "Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review."
+      }
+    },
+    "release": {
+      "success": true,
+      "action": "build",
+      "destination": "generic/platform=iOS",
+      "signing_allowed": false,
+      "log": "/tmp/homey-ipad-normalization-release.log",
+      "sha256": "7e3f0a8d0179eb4a470a9c066f7631d557ab3188210d3f59b7533dcf82060af9",
+      "warnings": [
+        "     |                  `- warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "     |                  `- warning: main actor-isolated conformance of 'ChoreOccurrence' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "    |                                                                                        `- warning: call to main actor-isolated initializer 'init(trip:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "    |                                               `- warning: call to main actor-isolated initializer 'init(idea:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "    |                                    `- warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "   |                                                                                                          `- warning: 'init()' was deprecated in iOS 26.0: Use init(windowScene:) instead. [#DeprecatedDeclaration]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Calendar/Services/GoogleCalendarWebSession.swift:10:106: warning: 'init()' was deprecated in iOS 26.0: Use init(windowScene:) instead. [#DeprecatedDeclaration]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:1202:18: warning: main actor-isolated conformance of 'ChoreOccurrence' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:168:18: warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:288:18: warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Chores/Data/ChoresRepository.swift:96:18: warning: main actor-isolated conformance of 'ChoreMutationIdResponse' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/Trips2Service.swift:67:36: warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/Trips2Service.swift:75:36: warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/Trips2Service.swift:81:36: warning: main actor-isolated conformance of 'TripIdeaIdentity' to 'Decodable' cannot be used in @concurrent context; this is an error in the Swift 6 language mode [#IsolatedConformances]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/TripsView.swift:303:47: warning: call to main actor-isolated initializer 'init(idea:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "/Users/johnnylaroco/Desktop/Homey-iPad/Homey/Features/Trips/TripsView.swift:303:88: warning: call to main actor-isolated initializer 'init(trip:)' in a synchronous nonisolated context [#ActorIsolatedCall]",
+        "2026-12-06 23:18:10.441 appintentsmetadataprocessor[75745:5036403] warning: Metadata extraction skipped, no AppIntents.framework dependency found",
+        "warning: 'UIRequiresFullScreen' has been deprecated starting in iOS 26.0 and will be ignored in a future release. See the UIRequiresFullScreen documentation for more details. (in target 'Homey' from project 'Homey')"
+      ],
+      "artifact": {
+        "CFBundleIdentifier": "JohnnyLaroco.HomeyiPad",
+        "CFBundleShortVersionString": "1.0.0",
+        "CFBundleVersion": "12",
+        "MinimumOSVersion": "27.0",
+        "UIDeviceFamily": [
+          2
+        ],
+        "NSCameraUsageDescription": "Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review."
+      }
+    }
+  },
+  "regressions": [
+    {
+      "suite": "run-account-passkey-checks.sh",
+      "exit_code": 0,
+      "output": "Passed 31 account passkey state and mocked removal checks\nPassed grouped Profile switches, verified state/pending behavior, independent enrollment and onboarding synchronization contracts\nPassed credential selection, single-target confirmation, recovery warning, Apple credential caveat and stale-account removal contracts\n"
+    },
+    {
+      "suite": "run-apple-sign-in-checks.sh",
+      "exit_code": 0,
+      "output": "Passed 27 Apple authentication policy checks\nPassed native Apple wiring, authoritative verification, profile preservation, serialization, routing and existing Home/invitation contracts\n"
+    },
+    {
+      "suite": "run-device-unlock-checks.sh",
+      "exit_code": 0,
+      "output": "PASS: fresh-process preference restoration starts locked\nPASS: fresh-process automatic offer dismissal\nPassed 84 actual DeviceUnlockService checks with mocked auth and biometric boundaries\nPassed restoration/reset policy, lock routing, post-onboarding readiness and independent enrollment contracts\nPassed unified presentation, authoritative passkey success, status/retry and account-isolation wiring contracts\n"
+    },
+    {
+      "suite": "run-apple-calendar-checks.sh",
+      "exit_code": 0,
+      "output": "PASS: Apple selected-only individual menu rows, duplicate names, exact-calendar reads, sibling preservation, independent activity, menu reopening, deselection races, removal/revocation and user/logout isolation\nPASS: iPad bounded concurrent ranges, source-local deduplication, read-only projection, cross-provider identity, immediate removal, Home-switch stale fetch and logout projection guards\nPASS: Apple discovery, permission states, private selection, scoped persistence, immediate fetch/removal, stale result guards, cache reuse, per-source refresh, recurrence identities, exclusive all-day/DST, retry, logout and notification/foreground/background lifecycle\nPASS: iPad permission-on-connect, actor isolation, source/default-off selection, bounded/coalesced reads and local-only persistence contracts\nPASS: ordered Settings header, shared progress/icons, direct source popover, all-surface read-only routing, enrichment isolation and privacy lifecycle contracts\nPASS: selected-only calendar rows, exact-calendar actions, independent completion/activity and metadata-only menu refresh contracts\n"
+    },
+    {
+      "suite": "run-display-name-checks.sh",
+      "exit_code": 0,
+      "output": "Passed 39 display-name autofill, validation, normalization and restoration checks\nPassed signup/profile input events, validation, persistence, missing-row and account-scope contracts\n"
+    },
+    {
+      "suite": "run-email-verification-checks.sh",
+      "exit_code": 0,
+      "output": "Passed 66 email verification checks\nPassed signup, session, profile, navigation, passkey, device-unlock and recovery wiring contracts\n"
+    },
+    {
+      "suite": "run-google-sign-in-checks.sh",
+      "exit_code": 0,
+      "output": "Passed Google configuration rejection, callback scheme, missing-field repair, preserved custom names and incomplete profile checks\nPassed Google nonce/token exchange, serialization, cancellation, URL routing, auth buttons and pinned SDK contracts\n"
+    },
+    {
+      "suite": "run-household-invitation-checks.sh",
+      "exit_code": 0,
+      "output": "Passed 105 mocked household invitation and code redemption checks\nPassed invitation transport, selected Home, session, navigation and security wiring contracts\n"
+    },
+    {
+      "suite": "run-password-recovery-checks.sh",
+      "exit_code": 0,
+      "output": "Password recovery checks passed: pending navigation, trimmed/neutral requests, resend cooldown/retry, validation, PKCE routing, duplicate sends/callbacks/updates, policy failures, expiration/revocation, cleanup and single-use update state.\n"
+    },
+    {
+      "suite": "run-google-calendar-oauth-checks.sh",
+      "exit_code": 0,
+      "output": "PASS: Google selected-only per-calendar menu, multi-account/name scoping, exact-source sync, independent activity, cooldown/leases, authoritative selection reconciliation and menu/Home/user/logout lifecycle\nPASS: OAuth consent/replay/cancellation/expiry/user ownership, existing/multiple accounts, discovery, private selection, automatic sync, deselection, scoped manual sync, duplicate taps, retry/cooldown/lease/queued publication, snapshot pagination/restart, Busy redaction, all-day DST, namespaced recurring identity, stale Home/user reset\nPASS: preserved authentication routing, production adapters, exact callback target, ordered header menu, direct account popover, read-only routes, reduced motion, no proof persistence/logging\n"
+    },
+    {
+      "suite": "run-profile-photo-checks.sh",
+      "exit_code": 0,
+      "output": "Passed 23 profile-photo operation, retained retry, serialized completion, stale editor/account, reset/cancellation and avatar-cache checks\nPassed single top Save, sheet-only photo dismissal, retained retry, picker cancellation and unsaved-text protection contracts\nPassed existing avatar storage/profile-update reuse, verified readback, account/session guards and shared-avatar cache refresh contracts\nPassed cancelled-replacement picker protection and retained image-loading retry contracts\n"
+    },
+    {
+      "suite": "run-trips-hub-checks.sh",
+      "exit_code": 0,
+      "output": "PASS: sorting, joined visibility, payloads, Home/account isolation, durable retries, confirmed Trip recovery, preserved Calendar intent/timezone, legacy migration, unresolved replacement protection, completion, Calendar all-day/DST/times and draft deduplication\nPASS: Always-visible end date, Calendar opt-in and canonical receipt before preparation, persistence before RPC, existing Calendar create API and refresh, scoped mutations, canonical deduplication, three independent scrolling columns\nPASS: Calendar submission, exact payload, existing-event skip, repeated taps, concurrent tap guard, lost-response reconciliation, relaunch recovery, preflight failure/retry, Home switch and account/Home scoping\n"
+    },
+    {
+      "suite": "run-quick-meal-checks.sh",
+      "exit_code": 0,
+      "output": "Quick Meal model, normalization, Home/date/type payload, retry identity, multiple-entry, error classification and Clear Meals V2 decoding checks passed\nAuto Plan preserves all four Quick Add slots and does not turn them into recipe candidates\nQuick Add source contracts passed (runtime UI/backend checks still required)\nClear Meals V2, Home-switch, stale-event, refresh and fail-closed Auto Plan source contracts passed\nIndependent Quick Add/recipe loading, scoped recipe queries and retry source contracts passed\nMeal-slot menu order, both destinations, all four types, Home/date snapshots and repeated-tap/cancel routing checks passed\niPhone-contract Quick Add fixtures, date-only decoding, empty/malformed responses, safe diagnostics and independent async loading checks passed\n"
+    }
+  ],
+  "source_privacy_configuration_assertions": 43,
+  "iphone_reference_hashes": {
+    "Cookbook/CookbookIngredientNormalizer.swift": "1feb0814ce5ddcbf7b2379adbebf5b329c4f561815f57e1221ef3c1f8cb44f7a",
+    "Cookbook/CookbookContracts.swift": "1a10fa60425506de02e4ff8d982ea0da59dc5ea642b4b78ba609df118e01b1d2",
+    "RecipeIngredientEditorRow.swift": "f414810960bdfa2a54fad3f73a09c759986fe339bf7da3458bdc39fefbd81eef",
+    "MealsModels.swift": "ac601b542a30dddc2f87e7a9fe8381f3293d82bb349c946cd0cca103cebfae9a"
+  }
+}

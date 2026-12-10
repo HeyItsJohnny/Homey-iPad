@@ -1,6 +1,6 @@
 import Foundation
 
-struct MealRecipe: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct MealRecipe: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let mealId: UUID
     let instructionsNotes: String?

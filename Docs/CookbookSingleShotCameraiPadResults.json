@@ -1,0 +1,426 @@
+{
+  "date": "2026-12-07",
+  "repository": "/Users/johnnylaroco/Desktop/Homey-iPad",
+  "framework": "AVFoundation",
+  "xcode": "Xcode 27.2\nBuild version 27B52",
+  "builds": [
+    {
+      "configuration": "Debug",
+      "exit_code": 0,
+      "command": [
+        "xcodebuild",
+        "-project",
+        "Homey.xcodeproj",
+        "-scheme",
+        "Homey",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "generic/platform=iOS",
+        "-derivedDataPath",
+        "/tmp/homey-ipad-final-build",
+        "-clonedSourcePackagesDirPath",
+        "/Users/johnnylaroco/Library/Developer/Xcode/DerivedData/Homey-apzdvihsafurvvasgfrgiofobiyn/SourcePackages",
+        "-disableAutomaticPackageResolution",
+        "-onlyUsePackageVersionsFromResolvedFile",
+        "CODE_SIGNING_ALLOWED=NO",
+        "build"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-debug.log",
+      "source_sha256": {
+        "Homey/Features/Meals/Cookbook/CookbookCaptureState.swift": "70c17a65b4f69d53f0d8d6be52d1990e5a74ccbc7d13d9fd6494acd1b23e98de",
+        "Homey/Features/Meals/Cookbook/CookbookBackend.swift": "6662595821356c4f4a090a227070d1bc4c08d58e4668bf25f154815534785f51",
+        "Homey/Features/Meals/Cookbook/CookbookContracts.swift": "ee310b9a3e1f5329940a5a7532d8ccd7432186a8c354e5b1d2dcc3b1a14ef26a",
+        "Homey/Features/Meals/Cookbook/CookbookCapture.swift": "4d1e46bbb8cf210fcc0d8b92f72c8f02dc9cc2cfd65243f37ddd874aca3fa95c",
+        "Homey/Features/Meals/Cookbook/CookbookCameraView.swift": "7ed198a557ba5ae29199b1f25b1e2e0665cbdb2dc12598bd1bf3e9fb6483c10c",
+        "Homey/Features/Meals/Cookbook/CookbookIngredientNormalizer.swift": "3e4ca63f528aad57e06a98f04a58858c72121c136ec3ae0b1f5dcfabc8d7cbcb",
+        "Homey/Features/Meals/Cookbook/CookbookScannerModel.swift": "9b89ff09f491cc727fcc9d7741aa636e6e3264212d25c82c2923693fd0ab0b19",
+        "Homey/Features/Meals/Cookbook/CookbookDraftMapping.swift": "b8209a7d5f5dd3638e187ef0f40677dec4a74965c965bac7e4abe6fe23e75ebc",
+        "Homey/Features/Meals/Cookbook/CookbookOCR.swift": "234f3edeb638af9e8e07b6b1a7e4a6f4dc92af1e39b99b3418aa372868746e91",
+        "Homey/Features/Meals/Cookbook/CookbookCameraSession.swift": "c270948e2de7efd8cd6ebf5c355a857cfcf334b20d4851928a7530524884bbcb",
+        "Homey/Features/Meals/Cookbook/CookbookCameraModel.swift": "f81b41e0e6d91632ea9d7257761a84e62f901a818a67b67e3542c549f243268c",
+        "Homey/Features/Meals/Cookbook/CookbookScannerView.swift": "509d0ace8eb952ea8d369bff2a496bba17da6f0e2468639529932fbb5b61fe24"
+      },
+      "blocking_errors": [],
+      "camera_warnings": [],
+      "log_sha256": "f57f186e78e599acf24d08236414ce9bc46c24a6f949763ae1a9d51d9626f736",
+      "artifact_configuration": {
+        "CFBundleIdentifier": "JohnnyLaroco.HomeyiPad",
+        "CFBundleShortVersionString": "1.0.0",
+        "CFBundleVersion": "13",
+        "MinimumOSVersion": "27.0",
+        "UIDeviceFamily": [
+          2
+        ],
+        "NSCameraUsageDescription": "Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review."
+      }
+    },
+    {
+      "configuration": "Release",
+      "exit_code": 0,
+      "command": [
+        "xcodebuild",
+        "-project",
+        "Homey.xcodeproj",
+        "-scheme",
+        "Homey",
+        "-configuration",
+        "Release",
+        "-destination",
+        "generic/platform=iOS",
+        "-derivedDataPath",
+        "/tmp/homey-ipad-final-build",
+        "-clonedSourcePackagesDirPath",
+        "/Users/johnnylaroco/Library/Developer/Xcode/DerivedData/Homey-apzdvihsafurvvasgfrgiofobiyn/SourcePackages",
+        "-disableAutomaticPackageResolution",
+        "-onlyUsePackageVersionsFromResolvedFile",
+        "CODE_SIGNING_ALLOWED=NO",
+        "build"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-release.log",
+      "source_sha256": {
+        "Homey/Features/Meals/Cookbook/CookbookCaptureState.swift": "70c17a65b4f69d53f0d8d6be52d1990e5a74ccbc7d13d9fd6494acd1b23e98de",
+        "Homey/Features/Meals/Cookbook/CookbookBackend.swift": "6662595821356c4f4a090a227070d1bc4c08d58e4668bf25f154815534785f51",
+        "Homey/Features/Meals/Cookbook/CookbookContracts.swift": "ee310b9a3e1f5329940a5a7532d8ccd7432186a8c354e5b1d2dcc3b1a14ef26a",
+        "Homey/Features/Meals/Cookbook/CookbookCapture.swift": "4d1e46bbb8cf210fcc0d8b92f72c8f02dc9cc2cfd65243f37ddd874aca3fa95c",
+        "Homey/Features/Meals/Cookbook/CookbookCameraView.swift": "7ed198a557ba5ae29199b1f25b1e2e0665cbdb2dc12598bd1bf3e9fb6483c10c",
+        "Homey/Features/Meals/Cookbook/CookbookIngredientNormalizer.swift": "3e4ca63f528aad57e06a98f04a58858c72121c136ec3ae0b1f5dcfabc8d7cbcb",
+        "Homey/Features/Meals/Cookbook/CookbookScannerModel.swift": "9b89ff09f491cc727fcc9d7741aa636e6e3264212d25c82c2923693fd0ab0b19",
+        "Homey/Features/Meals/Cookbook/CookbookDraftMapping.swift": "b8209a7d5f5dd3638e187ef0f40677dec4a74965c965bac7e4abe6fe23e75ebc",
+        "Homey/Features/Meals/Cookbook/CookbookOCR.swift": "234f3edeb638af9e8e07b6b1a7e4a6f4dc92af1e39b99b3418aa372868746e91",
+        "Homey/Features/Meals/Cookbook/CookbookCameraSession.swift": "c270948e2de7efd8cd6ebf5c355a857cfcf334b20d4851928a7530524884bbcb",
+        "Homey/Features/Meals/Cookbook/CookbookCameraModel.swift": "f81b41e0e6d91632ea9d7257761a84e62f901a818a67b67e3542c549f243268c",
+        "Homey/Features/Meals/Cookbook/CookbookScannerView.swift": "509d0ace8eb952ea8d369bff2a496bba17da6f0e2468639529932fbb5b61fe24"
+      },
+      "blocking_errors": [],
+      "camera_warnings": [],
+      "log_sha256": "15deb3708d73af91ebeb67554b0a573a310c5435f766657279099511d3fb7c9b",
+      "artifact_configuration": {
+        "CFBundleIdentifier": "JohnnyLaroco.HomeyiPad",
+        "CFBundleShortVersionString": "1.0.0",
+        "CFBundleVersion": "13",
+        "MinimumOSVersion": "27.0",
+        "UIDeviceFamily": [
+          2
+        ],
+        "NSCameraUsageDescription": "Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review."
+      }
+    }
+  ],
+  "executable_offline_suite_count": 20,
+  "swift_recipe_camera_assertions": 652,
+  "camera_assertions": 75,
+  "suites": [
+    {
+      "suite": "v2",
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "Tests/run-recipe-v2-checks.py"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-v2.log",
+      "summary": "PASS: 81 V2 contract and capability assertions\nPASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment\n",
+      "log_sha256": "7d07a0015d2b1eae13dde425e7f3f1f857477198a786c841970d774174d8d58f"
+    },
+    {
+      "suite": "editor",
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "Tests/run-recipe-v2-checks.py",
+        "RecipeSaveEditorChecks.swift"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-editor.log",
+      "summary": "PASS: 33 actual editor routing and partial-save assertions\nPASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment\n",
+      "log_sha256": "e39202da8b715bea108e95deee10fc4de24645760b8d81c51533a61d3182218b"
+    },
+    {
+      "suite": "coordinator",
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "Tests/run-recipe-v2-checks.py",
+        "RecipeSaveCoordinatorChecks.swift"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-coordinator.log",
+      "summary": "PASS: 55 V2 save-owner lifecycle assertions\nPASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment\n",
+      "log_sha256": "77ad18cf783d48e60342a6e355ad062fe6ae75d131b85ec39365145fabf60b38"
+    },
+    {
+      "suite": "ingredients",
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "Tests/run-cookbook-ingredient-checks.py"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-ingredients.log",
+      "summary": "PASS: 229 ingredient normalization, OCR, raw evidence, field overlap, steps, public/private and V2 edit/save/reload assertions\nPASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment\nPASS: persistent labels, wrapping/default keyboard, adaptive body typography, internal evidence only, no parser on typing/render/save, protected edited drafts\n",
+      "log_sha256": "a36e4758e4ba78e312b46dba5dfd0d880d4f3ce105b99801143b760d2d05c01f"
+    },
+    {
+      "suite": "camera",
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "Tests/run-recipe-v2-checks.py",
+        "CookbookCameraChecks.swift"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-camera.log",
+      "summary": "PASS: 75 single-shot permission/capture/orientation/cancel/timeout/lifecycle/stale/automatic-processing/V2 assertions; offline camera doubles only\nPASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment\n",
+      "log_sha256": "461a723e40cc53a303c5ab0f80e51203866d1349d2c2fd100158b3dee81bfa1c"
+    },
+    {
+      "suite": "scanner",
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "Tests/run-recipe-v2-checks.py",
+        "CookbookScannerChecks.swift"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-scanner.log",
+      "summary": "PASS: 127 continuous capture/stages/lookup/extraction/review/save/loop/cancellation/privacy/OCR assertions; no network or paid AI\nPASS: V2-only writer, retained copy/import APIs, explicit contribution acknowledgment\n",
+      "log_sha256": "00df0bd6f689a05fbc1577b09b48a0700a72e40b289f4ef68c95dcae1d0b26f9"
+    },
+    {
+      "suite": "run-account-passkey-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-account-passkey-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-account-passkey-checks.log",
+      "summary": "Passed 31 account passkey state and mocked removal checks\nPassed grouped Profile switches, verified state/pending behavior, independent enrollment and onboarding synchronization contracts\nPassed credential selection, single-target confirmation, recovery warning, Apple credential caveat and stale-account removal contracts\n",
+      "log_sha256": "0c74548dc0bb13f6e4b1ab4797950210eb99c4af5ab2e83e7e921281cd9a15ea"
+    },
+    {
+      "suite": "visibility",
+      "exit_code": 0,
+      "command": [
+        "python3",
+        "Tests/run-community-visibility-checks.py"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-visibility.log",
+      "summary": "PASS: 52 Community visibility, confirmation, query, DELETE and stale-state assertions\nPASS: creator confirmation, management, detail/lifecycle gating, V2 enabled and no Community DELETE\n",
+      "log_sha256": "0c54eba64314e345dfd78c48e58cb5f25f8495d83755afb5a411023c250cd075"
+    },
+    {
+      "suite": "run-apple-sign-in-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-apple-sign-in-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-apple-sign-in-checks.log",
+      "summary": "Passed 27 Apple authentication policy checks\nPassed native Apple wiring, authoritative verification, profile preservation, serialization, routing and existing Home/invitation contracts\n",
+      "log_sha256": "7400ee366bcd787df05cfe8f980cdcc3e81e4aec695c4242e6994c830771aaca"
+    },
+    {
+      "suite": "run-device-unlock-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-device-unlock-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-device-unlock-checks.log",
+      "summary": "PASS: fresh-process preference restoration starts locked\nPASS: fresh-process automatic offer dismissal\nPassed 84 actual DeviceUnlockService checks with mocked auth and biometric boundaries\nPassed restoration/reset policy, lock routing, post-onboarding readiness and independent enrollment contracts\nPassed unified presentation, authoritative passkey success, status/retry and account-isolation wiring contracts\n",
+      "log_sha256": "2781858bd975d02954ff6cb3acf7228d5bbc900da7f7ad569a8357e7ff416b33"
+    },
+    {
+      "suite": "run-apple-calendar-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-apple-calendar-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-apple-calendar-checks.log",
+      "summary": "PASS: Apple selected-only individual menu rows, duplicate names, exact-calendar reads, sibling preservation, independent activity, menu reopening, deselection races, removal/revocation and user/logout isolation\nPASS: iPad bounded concurrent ranges, source-local deduplication, read-only projection, cross-provider identity, immediate removal, Home-switch stale fetch and logout projection guards\nPASS: Apple discovery, permission states, private selection, scoped persistence, immediate fetch/removal, stale result guards, cache reuse, per-source refresh, recurrence identities, exclusive all-day/DST, retry, logout and notification/foreground/background lifecycle\nPASS: iPad permission-on-connect, actor isolation, source/default-off selection, bounded/coalesced reads and local-only persistence contracts\nPASS: ordered Settings header, shared progress/icons, direct source popover, all-surface read-only routing, enrichment isolation and privacy lifecycle contracts\nPASS: selected-only calendar rows, exact-calendar actions, independent completion/activity and metadata-only menu refresh contracts\n",
+      "log_sha256": "ad7303ce1f8e2a41253e04067c695088f1fec0e5a4bbcffc7ef00927b3718b09"
+    },
+    {
+      "suite": "run-display-name-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-display-name-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-display-name-checks.log",
+      "summary": "Passed 39 display-name autofill, validation, normalization and restoration checks\nPassed signup/profile input events, validation, persistence, missing-row and account-scope contracts\n",
+      "log_sha256": "2a38569bcc0ffbe26d66dcbca4751fd7971af015ad8164a40dcbd5018cdf5610"
+    },
+    {
+      "suite": "run-email-verification-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-email-verification-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-email-verification-checks.log",
+      "summary": "Passed 66 email verification checks\nPassed signup, session, profile, navigation, passkey, device-unlock and recovery wiring contracts\n",
+      "log_sha256": "387d570f007122f0de9d75c70a2500f5147dab924584f9a20e3b1779a94a78d7"
+    },
+    {
+      "suite": "run-google-sign-in-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-google-sign-in-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-google-sign-in-checks.log",
+      "summary": "Passed Google configuration rejection, callback scheme, missing-field repair, preserved custom names and incomplete profile checks\nPassed Google nonce/token exchange, serialization, cancellation, URL routing, auth buttons and pinned SDK contracts\n",
+      "log_sha256": "903071e9a9507e2897ac119b7fda3011f3d76add2ece7c311386357f365824ac"
+    },
+    {
+      "suite": "run-household-invitation-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-household-invitation-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-household-invitation-checks.log",
+      "summary": "Passed 105 mocked household invitation and code redemption checks\nPassed invitation transport, selected Home, session, navigation and security wiring contracts\n",
+      "log_sha256": "bdd8944a901efbda10e647094625c8ee48cff8c18393521ad79c755da3732469"
+    },
+    {
+      "suite": "run-google-calendar-oauth-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-google-calendar-oauth-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-google-calendar-oauth-checks.log",
+      "summary": "PASS: Google selected-only per-calendar menu, multi-account/name scoping, exact-source sync, independent activity, cooldown/leases, authoritative selection reconciliation and menu/Home/user/logout lifecycle\nPASS: OAuth consent/replay/cancellation/expiry/user ownership, existing/multiple accounts, discovery, private selection, automatic sync, deselection, scoped manual sync, duplicate taps, retry/cooldown/lease/queued publication, snapshot pagination/restart, Busy redaction, all-day DST, namespaced recurring identity, stale Home/user reset\nPASS: preserved authentication routing, production adapters, exact callback target, ordered header menu, direct account popover, read-only routes, reduced motion, no proof persistence/logging\n",
+      "log_sha256": "2b0ea9f084d3d94ec7abfaece4116a21ad4634f6f9e29eeb01109c76a37a8a44"
+    },
+    {
+      "suite": "run-password-recovery-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-password-recovery-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-password-recovery-checks.log",
+      "summary": "Password recovery checks passed: pending navigation, trimmed/neutral requests, resend cooldown/retry, validation, PKCE routing, duplicate sends/callbacks/updates, policy failures, expiration/revocation, cleanup and single-use update state.\n",
+      "log_sha256": "bf249096b0a3eda893468bd479f317440e67a430f6fbd8ed0379929859544a87"
+    },
+    {
+      "suite": "run-profile-photo-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-profile-photo-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-profile-photo-checks.log",
+      "summary": "Passed 23 profile-photo operation, retained retry, serialized completion, stale editor/account, reset/cancellation and avatar-cache checks\nPassed single top Save, sheet-only photo dismissal, retained retry, picker cancellation and unsaved-text protection contracts\nPassed existing avatar storage/profile-update reuse, verified readback, account/session guards and shared-avatar cache refresh contracts\nPassed cancelled-replacement picker protection and retained image-loading retry contracts\n",
+      "log_sha256": "c5b3c03e797e1ec67bda5a4dc58d5e3a4998c1e0737ca30b7e35e07450d0fd6f"
+    },
+    {
+      "suite": "run-trips-hub-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-trips-hub-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-trips-hub-checks.log",
+      "summary": "PASS: sorting, joined visibility, payloads, Home/account isolation, durable retries, confirmed Trip recovery, preserved Calendar intent/timezone, legacy migration, unresolved replacement protection, completion, Calendar all-day/DST/times and draft deduplication\nPASS: Always-visible end date, Calendar opt-in and canonical receipt before preparation, persistence before RPC, existing Calendar create API and refresh, scoped mutations, canonical deduplication, three independent scrolling columns\nPASS: Calendar submission, exact payload, existing-event skip, repeated taps, concurrent tap guard, lost-response reconciliation, relaunch recovery, preflight failure/retry, Home switch and account/Home scoping\n",
+      "log_sha256": "aa9578e7a06798fb4b26190612425d79750737b2f77094279dbac78c416859a2"
+    },
+    {
+      "suite": "run-quick-meal-checks",
+      "exit_code": 0,
+      "command": [
+        "zsh",
+        "Tests/run-quick-meal-checks.sh"
+      ],
+      "log": "/tmp/homey-ipad-single-shot-run-quick-meal-checks.log",
+      "summary": "Quick Meal model, normalization, Home/date/type payload, retry identity, multiple-entry, error classification and Clear Meals V2 decoding checks passed\nAuto Plan preserves all four Quick Add slots and does not turn them into recipe candidates\nQuick Add source contracts passed (runtime UI/backend checks still required)\nClear Meals V2, Home-switch, stale-event, refresh and fail-closed Auto Plan source contracts passed\nIndependent Quick Add/recipe loading, scoped recipe queries and retry source contracts passed\nMeal-slot menu order, both destinations, all four types, Home/date snapshots and repeated-tap/cancel routing checks passed\niPhone-contract Quick Add fixtures, date-only decoding, empty/malformed responses, safe diagnostics and independent async loading checks passed\n",
+      "log_sha256": "ce93db784d25e45ef0d9aa59ae03c7bf9287bbd4a2f8f37cd9cb0ad3859a21b4"
+    }
+  ],
+  "source_integration_checks": [
+    {
+      "command": [
+        "python3",
+        "Tests/check-single-shot-cookbook-camera.py"
+      ],
+      "exit_code": 0,
+      "output": "PASS: single-shot AVFoundation/UI/session/orientation/permission/cleanup/dismissal/private-image integration source checks; no hardware runtime claimed\n"
+    },
+    {
+      "command": [
+        "python3",
+        "Tests/check-continuous-cookbook-flow.py"
+      ],
+      "exit_code": 0,
+      "output": "PASS: continuous setup/capture/stages/automatic review/save/success/Finish refresh, no batch/manual controls, private evidence and lifecycle wiring\n"
+    },
+    {
+      "command": [
+        "python3",
+        "Tests/check-final-recipe-readiness.py"
+      ],
+      "exit_code": 0,
+      "output": "PASS: 43 final V2/scanner/privacy/configuration source assertions; no hosted runtime claimed\n"
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": ""
+    }
+  ],
+  "production_modified_from_task_start": [
+    "Homey/Features/Meals/Cookbook/CookbookCapture.swift",
+    "Homey/Features/Meals/Cookbook/CookbookScannerView.swift"
+  ],
+  "production_added": [
+    "Homey/Features/Meals/Cookbook/CookbookCameraModel.swift",
+    "Homey/Features/Meals/Cookbook/CookbookCameraSession.swift",
+    "Homey/Features/Meals/Cookbook/CookbookCameraView.swift",
+    "Homey/Features/Meals/Cookbook/CookbookCaptureState.swift"
+  ],
+  "production_sha256": {
+    "Homey/Features/Meals/Cookbook/CookbookCameraModel.swift": "f81b41e0e6d91632ea9d7257761a84e62f901a818a67b67e3542c549f243268c",
+    "Homey/Features/Meals/Cookbook/CookbookCameraSession.swift": "c270948e2de7efd8cd6ebf5c355a857cfcf334b20d4851928a7530524884bbcb",
+    "Homey/Features/Meals/Cookbook/CookbookCameraView.swift": "7ed198a557ba5ae29199b1f25b1e2e0665cbdb2dc12598bd1bf3e9fb6483c10c",
+    "Homey/Features/Meals/Cookbook/CookbookCapture.swift": "4d1e46bbb8cf210fcc0d8b92f72c8f02dc9cc2cfd65243f37ddd874aca3fa95c",
+    "Homey/Features/Meals/Cookbook/CookbookCaptureState.swift": "70c17a65b4f69d53f0d8d6be52d1990e5a74ccbc7d13d9fd6494acd1b23e98de",
+    "Homey/Features/Meals/Cookbook/CookbookScannerView.swift": "509d0ace8eb952ea8d369bff2a496bba17da6f0e2468639529932fbb5b61fe24"
+  },
+  "preserved_task_start_configurations": {
+    "Homey.xcodeproj/project.pbxproj": "bb5c624ed0471bd6824186e3bfa1fd7293092f13ae7e78803cafee05e7bb54a4",
+    "Homey.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": "560c4b5b3b1657ff5cbb440cb6918a93b43448bf16e0fa19cf13b7e434fafa0d",
+    "Homey/Homey.entitlements": "6230087d7ed53babd1a872dcd39007e54f57c64fe38656405c6eb81da8aab85d",
+    "Homey/Info.plist": "99b6d6f55b6383ef02e5f91d2db5b518b65614a9c3715428ddf3de51acfba9eb"
+  },
+  "unchanged_pipeline_sha256": {
+    "CookbookOCR.swift": "234f3edeb638af9e8e07b6b1a7e4a6f4dc92af1e39b99b3418aa372868746e91",
+    "CookbookScannerModel.swift": "9b89ff09f491cc727fcc9d7741aa636e6e3264212d25c82c2923693fd0ab0b19",
+    "CookbookContracts.swift": "ee310b9a3e1f5329940a5a7532d8ccd7432186a8c354e5b1d2dcc3b1a14ef26a",
+    "CookbookBackend.swift": "6662595821356c4f4a090a227070d1bc4c08d58e4668bf25f154815534785f51",
+    "CookbookIngredientNormalizer.swift": "3e4ca63f528aad57e06a98f04a58858c72121c136ec3ae0b1f5dcfabc8d7cbcb",
+    "CookbookDraftMapping.swift": "b8209a7d5f5dd3638e187ef0f40677dec4a74965c965bac7e4abe6fe23e75ebc"
+  },
+  "iphone_reference": {
+    "read_only": true,
+    "single_shot_inspected": true,
+    "capture_state_matches": true,
+    "sha256": {
+      "CookbookCapture.swift": "9f8d1a307ac7e99a15b89bc909d62a342da7dc51d194eaa9a9f369554dd24613",
+      "CookbookCaptureState.swift": "70c17a65b4f69d53f0d8d6be52d1990e5a74ccbc7d13d9fd6494acd1b23e98de",
+      "CookbookScannerView.swift": "e0c9900fd49f0e49f3d5e5d8b0d6772c39ac195e98f6d7425d755387f971737e"
+    }
+  },
+  "physical_iPad_and_signed_distribution_acceptance": "Pending; see CookbookSingleShotCameraiPad.md",
+  "restrictions_observed": [
+    "No iPhone writes",
+    "No hosted SQL/Edge changes",
+    "No V1 deletion or data reset",
+    "No paid AI tests",
+    "No simulator runtime",
+    "No Archive, IPA or upload",
+    "Existing working-tree changes preserved"
+  ]
+}

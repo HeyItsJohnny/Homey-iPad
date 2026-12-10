@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-04",
+  "scope": "Local iPad implementation and synthetic tests only",
+  "production_route": "legacy",
+  "hosted_v2": "unavailable",
+  "new_suites": [
+    {
+      "suite": "V2 contracts",
+      "status": "passed",
+      "assertions": 91,
+      "output": "PASS: 91 V2 contract and capability assertions\nPASS: retained V1 routes, centralized legacy release selection and fail-closed content writers"
+    },
+    {
+      "suite": "V2 coordinator/context/copy",
+      "status": "passed",
+      "assertions": 55,
+      "output": "PASS: 55 V2 save-owner lifecycle assertions\nPASS: retained V1 routes, centralized legacy release selection and fail-closed content writers"
+    },
+    {
+      "suite": "Actual editor methods",
+      "status": "passed",
+      "assertions": 21,
+      "output": "PASS: 21 actual editor routing and partial-save assertions\nPASS: retained V1 routes, centralized legacy release selection and fail-closed content writers"
+    }
+  ],
+  "total_counted_assertions": 167,
+  "existing_regressions": [
+    {
+      "suite": "run-account-passkey-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed credential selection, single-target confirmation, recovery warning, Apple credential caveat and stale-account removal contracts"
+    },
+    {
+      "suite": "run-apple-sign-in-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed native Apple wiring, authoritative verification, profile preservation, serialization, routing and existing Home/invitation contracts"
+    },
+    {
+      "suite": "run-device-unlock-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed unified presentation, authoritative passkey success, status/retry and account-isolation wiring contracts"
+    },
+    {
+      "suite": "run-display-name-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed signup/profile input events, validation, persistence, missing-row and account-scope contracts"
+    },
+    {
+      "suite": "run-apple-calendar-checks.sh",
+      "status": "passed",
+      "last_output_line": "PASS: selected-only calendar rows, exact-calendar actions, independent completion/activity and metadata-only menu refresh contracts"
+    },
+    {
+      "suite": "run-email-verification-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed signup, session, profile, navigation, passkey, device-unlock and recovery wiring contracts"
+    },
+    {
+      "suite": "run-google-sign-in-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed Google nonce/token exchange, serialization, cancellation, URL routing, auth buttons and pinned SDK contracts"
+    },
+    {
+      "suite": "run-household-invitation-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed invitation transport, selected Home, session, navigation and security wiring contracts"
+    },
+    {
+      "suite": "run-google-calendar-oauth-checks.sh",
+      "status": "passed",
+      "last_output_line": "PASS: preserved authentication routing, production adapters, exact callback target, ordered header menu, direct account popover, read-only routes, reduced motion, no proof persistence/logging"
+    },
+    {
+      "suite": "run-password-recovery-checks.sh",
+      "status": "passed",
+      "last_output_line": "Password recovery checks passed: pending navigation, trimmed/neutral requests, resend cooldown/retry, validation, PKCE routing, duplicate sends/callbacks/updates, policy failures, expiration/revocation, cleanup and single-use update state."
+    },
+    {
+      "suite": "run-profile-photo-checks.sh",
+      "status": "passed",
+      "last_output_line": "Passed cancelled-replacement picker protection and retained image-loading retry contracts"
+    },
+    {
+      "suite": "run-trips-hub-checks.sh",
+      "status": "passed",
+      "last_output_line": "PASS: Calendar submission, exact payload, existing-event skip, repeated taps, concurrent tap guard, lost-response reconciliation, relaunch recovery, preflight failure/retry, Home switch and account/Home scoping"
+    },
+    {
+      "suite": "run-quick-meal-checks.sh",
+      "status": "passed",
+      "last_output_line": "iPhone-contract Quick Add fixtures, date-only decoding, empty/malformed responses, safe diagnostics and independent async loading checks passed"
+    }
+  ],
+  "build": {
+    "status": "passed",
+    "xcode": "27.2 (27B52)",
+    "scheme": "Homey",
+    "configuration": "Debug",
+    "destination": "generic/platform=iOS Simulator",
+    "signing": false,
+    "package_pins_changed": false
+  },
+  "live_backend_or_device_verified": false
+}

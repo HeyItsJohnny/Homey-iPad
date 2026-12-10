@@ -20,7 +20,10 @@ final class HomeService: ObservableObject {
     @Published private(set) var cancellingInvitationID: UUID?
     @Published private(set) var acceptingInvitationID: UUID?
     @Published private(set) var decliningInvitationID: UUID?
-    @Published var selectedHomeID: UUID?
+    @Published var selectedHomeID: UUID? {
+        didSet { if oldValue != selectedHomeID { recipeSaveGeneration = UUID() } }
+    }
+    private(set) var recipeSaveGeneration = UUID()
     @Published var errorMessage: String?
     @Published var membersErrorMessage: String?
     @Published var invitationsErrorMessage: String?

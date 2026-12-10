@@ -1,6 +1,6 @@
 import Foundation
 
-struct MealPhoto: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct MealPhoto: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let mealId: UUID
     let homeId: UUID
@@ -28,7 +28,7 @@ struct MealPhoto: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
-struct MealFavorite: Codable, Hashable, Sendable {
+nonisolated struct MealFavorite: Codable, Hashable, Sendable {
     let mealId: UUID
     let userId: UUID
     let createdAt: Date

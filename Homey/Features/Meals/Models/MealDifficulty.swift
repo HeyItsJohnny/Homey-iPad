@@ -1,6 +1,6 @@
 import Foundation
 
-enum MealDifficulty: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+nonisolated enum MealDifficulty: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case easy
     case medium
     case hard

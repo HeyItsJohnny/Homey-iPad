@@ -5,6 +5,10 @@ struct MealsHomeHubView: View {
     @Environment(\.homePermissions) private var permissions
     @StateObject private var viewModel = MealsHomeHubViewModel()
     @StateObject private var quickPlanner = MealPlannerViewModel()
+    @State private var scanner = false
+    @State private var recipes = false
+    @State private var openRecipesAfterScan = false
+    @State private var recipesStartInCommunity = false
     @State private var addRoute: MealSlotAddRoute?
 
     private var homeID: UUID? { homeService.selectedHomeID }
@@ -46,6 +50,18 @@ struct MealsHomeHubView: View {
                 await viewModel.refreshMealPlanner()
             }
         }
+         .sheet(isPresented: $scanner, onDismiss: {
+            if openRecipesAfterScan { openRecipesAfterScan = false; recipes = true }
+        }) {
+            CookbookScannerView { changes in
+                guard changes.scope.homeID == homeID else { return }
+                recipesStartInCommunity = changes.communityChanged && !changes.homeChanged
+                openRecipesAfterScan = true
+                NotificationCenter.default.post(name: .homeyMealsDidChange, object: nil,
+                    userInfo: ["homeID": changes.scope.homeID, "userID": changes.scope.userID])
+            }
+        }
+        .sheet(isPresented: $recipes) { MealsView(startInCommunity: recipesStartInCommunity) }
         .sheet(item: $addRoute) { route in
             if route.kind == .quickAdd {
                 QuickMealEditor(viewModel: quickPlanner, homeID: route.homeID, date: route.date,
@@ -81,6 +97,10 @@ struct MealsHomeHubView: View {
             Spacer()
 
             HStack(spacing: 10) {
+                Menu {
+                    Button("Recipe Library", systemImage: "books.vertical") { recipesStartInCommunity = false; recipes = true }
+                    Button("Scan Cookbook", systemImage: "doc.viewfinder") { scanner = true }
+                } label: { Label("Recipes", systemImage: "book").frame(minHeight: 44) }
                 todayButton
                 dateNavigator
             }

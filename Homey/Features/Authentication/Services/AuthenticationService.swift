@@ -50,6 +50,7 @@ final class AuthenticationService: ObservableObject {
 
     let verification = EmailVerificationService()
     private var authRevision: UInt64 = 0
+    private(set) var recipeSaveGeneration = UUID()
     private var appleAttempt: AppleSignInAttempt?
     private var pendingAppleNames: (userID: UUID, names: [String: String])?
     private var pendingGoogleNames: (userID: UUID, names: [String: String])?
@@ -889,7 +890,10 @@ final class AuthenticationService: ObservableObject {
     private func applySession(_ candidate: Session, revision: UInt64) async {
         guard revision == authRevision else { return }
         let alreadyReady = authenticationState == .authenticated && session?.user.id == candidate.user.id
-        if !alreadyReady { authenticationState = .loading }
+        if !alreadyReady {
+            recipeSaveGeneration = UUID()
+            authenticationState = .loading
+        }
         do {
             let user = try await client.auth.user(jwt: candidate.accessToken)
             guard revision == authRevision, client.auth.currentSession?.user.id == candidate.user.id,
@@ -1008,6 +1012,7 @@ final class AuthenticationService: ObservableObject {
     }
 
     private func clearSession(state: AuthenticationState, resetDeviceProtection: Bool = false) {
+        recipeSaveGeneration = UUID()
         if resetDeviceProtection {
             pendingAppleNames = nil
             pendingGoogleNames = nil

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct GlobalMealsExploreView: View {
+    @EnvironmentObject private var authenticationService: AuthenticationService
+    @EnvironmentObject private var homeService: HomeService
     @ObservedObject var viewModel: GlobalMealsExploreViewModel
     let selectedHomeID: UUID?
     let selectedMealType: MealType?
@@ -14,6 +16,11 @@ struct GlobalMealsExploreView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
+            CommunityRecipeManagementView()
+            if !viewModel.isVisibilityScopeCurrent {
+                Text("Community recipes are unavailable. Check your Home and account.")
+                    .foregroundStyle(HomeyTheme.textSecondary)
+            } else {
             if let successMessage = viewModel.successMessage {
                 GlobalMealStatusBanner(message: successMessage, homeMealId: viewModel.addedHomeMealId, onOpenHomeMeal: onOpenHomeMeal)
             }
@@ -30,10 +37,9 @@ struct GlobalMealsExploreView: View {
             } else {
                 exploreContent
             }
+            }
         }
-        .task(id: GlobalMealsExploreLoadKey(homeId: selectedHomeID, selectedMealType: selectedMealType)) {
-            viewModel.configure(homeId: selectedHomeID, selectedMealType: selectedMealType)
-        }
+        .modifier(CommunityDiscoveryLifecycle(viewModel: viewModel, homeID: selectedHomeID, mealType: selectedMealType))
         .sheet(item: $selectedDetailMeal) { meal in
             GlobalMealDetailView(
                 meal: meal,
@@ -299,9 +305,15 @@ struct GlobalMealsExploreView: View {
         }
     }
 
+    private var modernCopyContext: RecipeSaveContext? {
+        guard let homeID = homeService.selectedHomeID else { return nil }
+        return try? RecipeSaveContext(authentication: authenticationService, homes: homeService, homeID: homeID)
+    }
+
     private func addToHome(_ meal: GlobalMeal) {
+        let context = modernCopyContext
         Task {
-            guard let result = await viewModel.addToHome(meal) else { return }
+            guard let result = await viewModel.addToHome(meal, context: context) else { return }
             onHomeMealAdded(result.homeMealId)
         }
     }
@@ -313,6 +325,8 @@ private struct GlobalMealsExploreLoadKey: Hashable {
 }
 
 struct GlobalRecipesLibraryView: View {
+    @EnvironmentObject private var authenticationService: AuthenticationService
+    @EnvironmentObject private var homeService: HomeService
     let launchContext: GlobalRecipesLibraryLaunchContext
     let selectedHomeID: UUID?
     let onOpenHomeMeal: (UUID) -> Void
@@ -334,7 +348,13 @@ struct GlobalRecipesLibraryView: View {
                     header
                     searchBar
                     controls
-                    recipeContent
+                    CommunityRecipeManagementView()
+                    if viewModel.isVisibilityScopeCurrent {
+                        recipeContent
+                    } else {
+                        Text("Community recipes are unavailable. Check your Home and account.")
+                            .foregroundStyle(HomeyTheme.textSecondary)
+                    }
                 }
                 .padding(.horizontal, 34)
                 .padding(.top, 34)
@@ -346,14 +366,7 @@ struct GlobalRecipesLibraryView: View {
         }
         .navigationTitle("Community Recipes")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: GlobalMealsExploreLoadKey(homeId: selectedHomeID, selectedMealType: selectedMealType)) {
-            #if DEBUG
-            print("Community Recipes View All opened")
-            print("launch_context: \(launchContext.debugName)")
-            print("selected_home_id: \(selectedHomeID?.uuidString ?? "nil")")
-            #endif
-            viewModel.configure(homeId: selectedHomeID, selectedMealType: selectedMealType)
-        }
+        .modifier(CommunityDiscoveryLifecycle(viewModel: viewModel, homeID: selectedHomeID, mealType: selectedMealType))
         .sheet(item: $selectedDetailMeal) { meal in
             GlobalMealDetailView(
                 meal: meal,
@@ -595,25 +608,18 @@ struct GlobalRecipesLibraryView: View {
     }
 
     private func openGlobalRecipe(_ meal: GlobalMeal) {
-        #if DEBUG
-        print("global_recipe_opened")
-        print("global_recipe_id: \(meal.id.uuidString)")
-        #endif
         selectedDetailMeal = meal
     }
 
+    private var modernCopyContext: RecipeSaveContext? {
+        guard let homeID = homeService.selectedHomeID else { return nil }
+        return try? RecipeSaveContext(authentication: authenticationService, homes: homeService, homeID: homeID)
+    }
+
     private func addToHome(_ meal: GlobalMeal) {
+        let context = modernCopyContext
         Task {
-            #if DEBUG
-            print("add_to_home_started")
-            print("global_recipe_id: \(meal.id.uuidString)")
-            #endif
-            guard let result = await viewModel.addToHome(meal) else { return }
-            #if DEBUG
-            print("add_to_home_completed")
-            print("global_recipe_id: \(meal.id.uuidString)")
-            print("home_meal_id: \(result.homeMealId.uuidString)")
-            #endif
+            guard let result = await viewModel.addToHome(meal, context: context) else { return }
             onHomeMealAdded(result.homeMealId)
         }
     }
@@ -919,6 +925,7 @@ private struct GlobalMealListRow: View {
 }
 
 private struct GlobalMealDetailView: View {
+    @EnvironmentObject private var homeService: HomeService
     let meal: GlobalMeal
     @ObservedObject var viewModel: GlobalMealsExploreViewModel
     let addState: GlobalMealAddState
@@ -926,80 +933,127 @@ private struct GlobalMealDetailView: View {
     let onHomeMealAdded: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var authenticationService: AuthenticationService
-    @State private var isShowingDeleteConfirmation = false
+    @State private var isShowingHideConfirmation = false
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var visibility = CommunityRecipeVisibilityModel()
+    @StateObject private var access = CommunityRecipeAccess()
+    @State private var isDetailActive = false
 
     var body: some View {
         NavigationStack {
             ZStack {
                 HomeyTheme.backgroundPrimary.ignoresSafeArea()
-
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        hero
 
-                        if viewModel.isLoadingDetail && viewModel.selectedDetail == nil {
-                            GlobalMealSkeletonCard(width: nil)
-                        } else if let detail = viewModel.selectedDetail {
-                            detailContent(detail)
-                        }
+                            if let message = visibility.feedback, modernContextCurrent { Text(message).font(.subheadline) }
+                            if let message = visibility.errorMessage, modernContextCurrent { Text(message).foregroundStyle(HomeyTheme.danger) }
+                            if let detail = access.detail, modernContextCurrent {
+                                hero
+                                detailContent(detail)
+                            } else if access.loading && modernContextCurrent {
+                                ProgressView("Checking recipe availability…")
+                            } else {
+                                Text("This Community recipe is unavailable. Existing Home copies are unchanged.")
+                                    .font(.body).foregroundStyle(HomeyTheme.textSecondary)
+                                Button("Retry", systemImage: "arrow.clockwise") { Task { await refreshModernDetail() } }
+                                    .frame(minHeight: 44).disabled(access.loading || visibility.busyID != nil)
+                            }
+
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 24)
-                    .padding(.bottom, 34)
-                    .frame(maxWidth: 760)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 34)
+                    .frame(maxWidth: 760).frame(maxWidth: .infinity)
                 }
             }
-            .navigationTitle("Community Recipe")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Community Recipe").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
-                if canDeleteCommunityRecipe {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                if canHideCommunityRecipe {
                     ToolbarItem(placement: .primaryAction) {
-                        Button(role: .destructive) {
-                            isShowingDeleteConfirmation = true
+                        Button(role: nil) {
+
+                                visibility.requestHide(id: displayedMeal.id, creatorID: displayedMeal.createdBy)
+                                isShowingHideConfirmation = visibility.pendingHide != nil
+
                         } label: {
-                            if viewModel.isDeletingCommunityRecipe(displayedMeal.id) {
-                                ProgressView()
-                                    .controlSize(.small)
+                            if visibility.busyID == meal.id {
+                                ProgressView().controlSize(.small)
                             } else {
-                                Label("Delete Recipe", systemImage: "trash")
+                                Label("Hide from Community",
+                                    systemImage: "eye.slash")
                             }
                         }
-                        .disabled(viewModel.isDeletingCommunityRecipe(displayedMeal.id))
+                        .disabled(visibility.busyID != nil)
                     }
                 }
             }
         }
-        .task(id: meal.id) {
-            await viewModel.loadDetail(for: meal)
-        }
-        .confirmationDialog(
-            "Delete Community Recipe?",
-            isPresented: $isShowingDeleteConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Delete Recipe", role: .destructive) {
-                deleteCommunityRecipe()
+        .task(id: detailScopeKey) {
+            guard !Task.isCancelled else { return }
+            isDetailActive = true
+
+            guard CommunityVisibilityRouting.isEnabled else { access.invalidate(); visibility.invalidate(); return }
+            visibility.configure(context: modernCopyContext)
+            access.invalidate()
+            await refreshModernDetail()
+            // One task per open detail; no timer publisher or background polling.
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                if scenePhase == .active && !isShowingHideConfirmation && visibility.busyID == nil {
+                    await refreshModernDetail()
+                }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This will remove this recipe from Community Recipes.")
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && CommunityVisibilityRouting.isEnabled { Task { await refreshModernDetail() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: CommunityVisibilityRouting.changed)) { event in revalidateVisibility(event) }
+        .onReceive(NotificationCenter.default.publisher(for: CommunityVisibilityRouting.invalidated)) { event in revalidateVisibility(event) }
+        .onReceive(NotificationCenter.default.publisher(for: .homeyMealsDidChange)) { _ in
+            if CommunityVisibilityRouting.isEnabled { access.invalidate(); Task { await refreshModernDetail() } }
+        }
+        .onDisappear { isDetailActive = false; access.invalidate(); visibility.invalidate(); viewModel.dismissDetail() }
+        .confirmationDialog("Hide from Community?", isPresented: Binding(
+            get: { isShowingHideConfirmation },
+            set: { value in isShowingHideConfirmation = value; if !value { visibility.cancelHide() } }),
+            titleVisibility: .visible, presenting: visibility.pendingHide) { confirmation in
+            Button("Hide from Community") { Task { await visibility.confirmHide(confirmation) } }
+            Button("Cancel", role: .cancel) { visibility.cancelHide() }
+        } message: { _ in
+            Text("This hides the recipe from public Community discovery. Existing Home copies remain available. You can show an active recipe again from My Community recipes.")
+        }
+
+    }
+
+    private var detailScopeKey: String {
+                return "\(meal.id):\(authenticationService.currentUser?.id.uuidString ?? "none"):\(authenticationService.recipeSaveGeneration):\(homeService.recipeSaveGeneration)"
+    }
+    private var modernContextCurrent: Bool { CommunityVisibilityRouting.isEnabled && visibility.matches(modernCopyContext) }
+    private func refreshModernDetail() async {
+        guard isDetailActive, scenePhase == .active, !isShowingHideConfirmation, visibility.busyID == nil,
+              CommunityVisibilityRouting.isEnabled, let context = modernCopyContext, context.isCurrent() else {
+            if !modernContextCurrent { access.invalidate() }
+            return
+        }
+        visibility.configure(context: context)
+        await access.refresh(id: meal.id, load: { try await viewModel.fetchPublicDetail(id: meal.id) }, validate: context.validate)
+    }
+    private func revalidateVisibility(_ event: Notification) {
+        guard CommunityVisibilityRouting.isEnabled,
+              event.userInfo?["userID"] as? UUID == authenticationService.currentUser?.id else { return }
+        access.invalidate()
+        Task { await refreshModernDetail() }
     }
 
     private var displayedMeal: GlobalMeal {
-        viewModel.selectedDetail?.meal ?? meal
+         return access.detail?.meal ?? meal
     }
 
-    private var canDeleteCommunityRecipe: Bool {
-        guard let currentUserId = authenticationService.currentUser?.id,
-              let createdBy = displayedMeal.createdBy else {
-            return false
-        }
-        return currentUserId == createdBy
+    private var canHideCommunityRecipe: Bool {
+
+            guard modernContextCurrent, let detail = access.detail else { return false }
+            return detail.meal.createdBy != nil && detail.meal.createdBy == authenticationService.currentUser?.id
+
     }
 
     private var hero: some View {
@@ -1035,8 +1089,12 @@ private struct GlobalMealDetailView: View {
             if !detail.ingredients.isEmpty {
                 GlobalMealDetailSection(title: "Ingredients") {
                     ForEach(detail.ingredients) { ingredient in
-                        Text(ingredient.displayText)
-                            .font(.subheadline.weight(.medium))
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let section = ingredient.sectionName, !section.isEmpty {
+                                Text(section).font(.caption.weight(.medium)).foregroundStyle(HomeyTheme.textSecondary)
+                            }
+                            Text(ingredient.displayText).font(.body.weight(.regular))
+                        }
                             .foregroundStyle(HomeyTheme.textPrimary)
                     }
                 }
@@ -1052,6 +1110,9 @@ private struct GlobalMealDetailView: View {
                                 .frame(width: 26, height: 26)
                                 .background(HomeyTheme.primary, in: Circle())
                             VStack(alignment: .leading, spacing: 4) {
+                                if let section = step.sectionName, !section.isEmpty {
+                                    Text(section).font(.caption.weight(.medium)).foregroundStyle(HomeyTheme.textSecondary)
+                                }
                                 Text(step.stepText)
                                     .font(.subheadline)
                                     .foregroundStyle(HomeyTheme.textPrimary)
@@ -1085,23 +1146,20 @@ private struct GlobalMealDetailView: View {
         }
     }
 
-    private func deleteCommunityRecipe() {
-        let mealToDelete = displayedMeal
-        Task {
-            let didDelete = await viewModel.deleteCommunityRecipe(mealToDelete)
-            if didDelete {
-                dismiss()
-            }
-        }
+    private var modernCopyContext: RecipeSaveContext? {
+        guard let homeID = homeService.selectedHomeID else { return nil }
+        return try? RecipeSaveContext(authentication: authenticationService, homes: homeService, homeID: homeID)
     }
 
     private var primaryAction: some View {
         Group {
-            switch addState {
+            switch ((viewModel.addStates[meal.id] ?? .available)) {
             case .available:
                 Button {
+                    let context = modernCopyContext
+                    let recipeToAdd = displayedMeal
                     Task {
-                        guard let result = await viewModel.addToHome(meal) else { return }
+                        guard let result = await viewModel.addToHome(recipeToAdd, context: context) else { return }
                         onHomeMealAdded(result.homeMealId)
                     }
                 } label: {
@@ -1123,6 +1181,10 @@ private struct GlobalMealDetailView: View {
                 .disabled(true)
             case .added(let homeMealId):
                 Button {
+
+                        guard viewModel.isVisibilityScopeCurrent,
+                              viewModel.addStates[meal.id] == .added(homeMealId: homeMealId) else { return }
+
                     dismiss()
                     onOpenHomeMeal(homeMealId)
                 } label: {
@@ -1132,6 +1194,7 @@ private struct GlobalMealDetailView: View {
                 .buttonStyle(HomeyPrimaryButtonStyle())
             }
         }
+        .disabled(!viewModel.isVisibilityScopeCurrent)
     }
 
     private func metadataGrid(for meal: GlobalMeal) -> some View {
@@ -1472,10 +1535,13 @@ private struct GlobalMealSkeletonCard: View {
 private extension GlobalRecipeIngredient {
     var displayText: String {
         var parts: [String] = []
-        if let quantity {
-            parts.append(quantity)
+        if !displayQuantity.isEmpty {
+            parts.append(displayQuantity)
         }
         parts.append(ingredientName)
+        if let preparation, !preparation.isEmpty {
+            if let name = parts.popLast() { parts.append(name + ", " + preparation) }
+        }
         if isOptional {
             parts.append("optional")
         }

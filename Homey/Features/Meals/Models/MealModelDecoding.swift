@@ -1,6 +1,6 @@
 import Foundation
 
-enum MealModelDecoding {
+nonisolated enum MealModelDecoding {
     static func decodeDecimalIfPresent<Key: CodingKey>(
         from container: KeyedDecodingContainer<Key>,
         forKey key: Key

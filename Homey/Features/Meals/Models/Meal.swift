@@ -1,6 +1,6 @@
 import Foundation
 
-struct Meal: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Meal: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let homeId: UUID
     let name: String
@@ -26,7 +26,29 @@ struct Meal: Identifiable, Codable, Hashable, Sendable {
     let createdAt: Date
     let updatedAt: Date
 
+    var isDraft: Bool? = nil
+    var sourceTitle: String? = nil
+    var sourceAuthor: String? = nil
+    var sourcePageNumber: Int? = nil
+    var revision: Int64? = nil
+    var servingsText: String? = nil
+    var preparationTimeText: String? = nil
+    var cookingTimeText: String? = nil
+    var recipeSource: RecipeSourceMetadata {
+        .init(type: .legacy(sourceType, url: sourceURL), title: sourceTitle ?? sourceName,
+              author: sourceAuthor, pageNumber: sourcePageNumber, url: sourceURL)
+    }
+
     enum CodingKeys: String, CodingKey {
+        case isDraft = "is_draft"
+        case sourceTitle = "source_title"
+        case sourceAuthor = "source_author"
+        case sourcePageNumber = "source_page_number"
+        case revision = "revision"
+        case servingsText = "servings_text"
+        case preparationTimeText = "preparation_time_text"
+        case cookingTimeText = "cooking_time_text"
+
         case id
         case homeId = "home_id"
         case name
@@ -55,6 +77,14 @@ struct Meal: Identifiable, Codable, Hashable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        isDraft = try container.decodeIfPresent(Bool.self, forKey: .isDraft)
+        sourceTitle = try container.decodeIfPresent(String.self, forKey: .sourceTitle)
+        sourceAuthor = try container.decodeIfPresent(String.self, forKey: .sourceAuthor)
+        sourcePageNumber = try container.decodeIfPresent(Int.self, forKey: .sourcePageNumber)
+        revision = try container.decodeIfPresent(Int64.self, forKey: .revision)
+        servingsText = try container.decodeIfPresent(String.self, forKey: .servingsText)
+        preparationTimeText = try container.decodeIfPresent(String.self, forKey: .preparationTimeText)
+        cookingTimeText = try container.decodeIfPresent(String.self, forKey: .cookingTimeText)
         id = try container.decode(UUID.self, forKey: .id)
         homeId = try container.decode(UUID.self, forKey: .homeId)
         name = try container.decode(String.self, forKey: .name)

@@ -1,6 +1,6 @@
 import Foundation
 
-struct GlobalRecipe: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct GlobalRecipe: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let title: String
     let description: String?
@@ -24,7 +24,31 @@ struct GlobalRecipe: Identifiable, Codable, Hashable, Sendable {
     let updatedAt: Date
     let lastVerifiedAt: Date?
 
+    var sourceTitle: String? = nil
+    var sourceAuthor: String? = nil
+    var sourcePageNumber: Int? = nil
+    var revision: Int64? = nil
+    var servingsText: String? = nil
+    var preparationTimeText: String? = nil
+    var cookingTimeText: String? = nil
+    var displayOnCommunity: Bool? = nil
+    var sourceURL: String? = nil
+    var recipeSource: RecipeSourceMetadata {
+        .init(type: .legacy(sourceType, url: sourceURL), title: sourceTitle ?? sourceName,
+              author: sourceAuthor, pageNumber: sourcePageNumber, url: sourceURL)
+    }
+
     enum CodingKeys: String, CodingKey {
+        case sourceTitle = "source_title"
+        case sourceAuthor = "source_author"
+        case sourcePageNumber = "source_page_number"
+        case revision = "revision"
+        case servingsText = "servings_text"
+        case preparationTimeText = "preparation_time_text"
+        case cookingTimeText = "cooking_time_text"
+        case displayOnCommunity = "display_on_community"
+        case sourceURL = "source_url"
+
         case id
         case title
         case description
@@ -49,10 +73,10 @@ struct GlobalRecipe: Identifiable, Codable, Hashable, Sendable {
         case lastVerifiedAt = "last_verified_at"
     }
 
+    var isCommunityVisible: Bool { status == "active" && displayOnCommunity != false }
     var name: String { title }
     var primaryPhotoPath: String? { imageURL }
     var sourceName: String? { sourceType.displaySourceName }
-    var sourceURL: String? { nil }
     var notes: String? { nil }
     var tags: [String] { keywords }
     var publishedAt: Date? { createdAt }
@@ -67,7 +91,7 @@ struct GlobalRecipe: Identifiable, Codable, Hashable, Sendable {
     }
 
     var mealTypeValues: [MealType] {
-        mealTypes.compactMap { MealType(rawValue: $0.lowercased()) }
+        mealTypes.compactMap(MealType.recipeValue)
     }
 
     func matchesExploreSearch(_ normalizedSearch: String) -> Bool {
@@ -116,7 +140,7 @@ struct GlobalRecipe: Identifiable, Codable, Hashable, Sendable {
 
 typealias GlobalMeal = GlobalRecipe
 
-struct GlobalRecipeIngredient: Codable, Hashable, Identifiable, Sendable {
+nonisolated struct GlobalRecipeIngredient: Codable, Hashable, Identifiable, Sendable {
     let quantity: String?
     let sortOrder: Int
     let isOptional: Bool
@@ -127,7 +151,27 @@ struct GlobalRecipeIngredient: Codable, Hashable, Identifiable, Sendable {
         "\(sortOrder)-\(sectionName ?? "")-\(ingredientName)"
     }
 
+    var quantityText: String? = nil
+    var quantityKind: RecipeQuantityKind? = nil
+    var quantityMax: Decimal? = nil
+    var sourceLine: String? = nil
+    var quantityValue: Decimal? = nil
+    var unit: String? = nil
+    var preparation: String? = nil
+    var displayQuantity: String {
+        if let quantityText { return [RecipeAmountText.plain(quantityText), unit ?? ""].filter { !$0.isEmpty }.joined(separator: " ") }
+        return quantity.map(RecipeAmountText.plain) ?? ""
+    }
+
     enum CodingKeys: String, CodingKey {
+        case quantityText = "quantity_text"
+        case quantityKind = "quantity_kind"
+        case quantityMax = "quantity_max"
+        case sourceLine = "source_line"
+        case quantityValue = "quantity_value"
+        case unit = "unit"
+        case preparation = "preparation"
+
         case quantity
         case sortOrder = "sort_order"
         case isOptional = "is_optional"
@@ -137,6 +181,14 @@ struct GlobalRecipeIngredient: Codable, Hashable, Identifiable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        quantityText = try container.decodeIfPresent(String.self, forKey: .quantityText)
+        quantityKind = try container.decodeIfPresent(RecipeQuantityKind.self, forKey: .quantityKind)
+        quantityMax = try MealModelDecoding.decodeDecimalIfPresent(from: container, forKey: .quantityMax)
+        sourceLine = try container.decodeIfPresent(String.self, forKey: .sourceLine)
+        quantityValue = try MealModelDecoding.decodeDecimalIfPresent(from: container, forKey: .quantityValue)
+        unit = try container.decodeIfPresent(String.self, forKey: .unit)
+        preparation = try container.decodeIfPresent(String.self, forKey: .preparation)
+
         quantity = try GlobalRecipeJSON.decodeFlexibleStringIfPresent(from: container, forKey: .quantity)
         sortOrder = try container.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
         isOptional = try container.decodeIfPresent(Bool.self, forKey: .isOptional) ?? false
@@ -145,7 +197,7 @@ struct GlobalRecipeIngredient: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-struct GlobalRecipeStep: Codable, Hashable, Identifiable, Sendable {
+nonisolated struct GlobalRecipeStep: Codable, Hashable, Identifiable, Sendable {
     let stepText: String
     let sortOrder: Int
     let sectionName: String?
@@ -161,7 +213,7 @@ struct GlobalRecipeStep: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-struct GlobalRecipeNutrition: Codable, Hashable, Sendable {
+nonisolated struct GlobalRecipeNutrition: Codable, Hashable, Sendable {
     let calories: String?
     let protein: String?
     let carbohydrates: String?
@@ -220,14 +272,14 @@ struct GlobalRecipeNutrition: Codable, Hashable, Sendable {
     }
 }
 
-struct GlobalMealDetail: Hashable, Sendable {
+nonisolated struct GlobalMealDetail: Hashable, Sendable {
     let meal: GlobalRecipe
     let recipe: GlobalRecipe?
     let ingredients: [GlobalRecipeIngredient]
     let steps: [GlobalRecipeStep]
 }
 
-enum GlobalMealsSort: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum GlobalMealsSort: String, CaseIterable, Identifiable, Sendable {
     case mostSaved
     case newest
     case recentlyUpdated
@@ -266,7 +318,7 @@ enum GlobalMealsSort: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct GlobalMealsFilters: Equatable, Sendable {
+nonisolated struct GlobalMealsFilters: Equatable, Sendable {
     var cuisine: String = ""
     var maximumTotalTimeMinutes: Int?
     var sourceType: String?
@@ -280,19 +332,19 @@ struct GlobalMealsFilters: Equatable, Sendable {
     }
 }
 
-enum GlobalMealAddState: Equatable, Sendable {
+nonisolated enum GlobalMealAddState: Equatable, Sendable {
     case available
     case adding
     case added(homeMealId: UUID)
 }
 
-enum GlobalMealAddResult: Equatable, Sendable {
+nonisolated enum GlobalMealAddResult: Equatable, Sendable {
     case added(homeMealId: UUID)
     case alreadyExists(homeMealId: UUID)
     case addedPhotoCopyFailed(homeMealId: UUID)
 }
 
-private enum GlobalRecipeJSON {
+nonisolated private enum GlobalRecipeJSON {
     static func decodeFlexibleStringIfPresent<Key: CodingKey>(from container: KeyedDecodingContainer<Key>, forKey key: Key) throws -> String? {
         if let value = try container.decodeIfPresent(String.self, forKey: key) {
             return value
@@ -307,7 +359,7 @@ private enum GlobalRecipeJSON {
     }
 }
 
-private extension String {
+nonisolated private extension String {
     var displaySourceName: String? {
         switch lowercased() {
         case "url":

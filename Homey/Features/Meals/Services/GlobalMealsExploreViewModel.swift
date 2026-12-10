@@ -22,6 +22,13 @@ final class GlobalMealsExploreViewModel: ObservableObject {
         didSet { scheduleDebouncedReload() }
     }
 
+    private var requestGeneration = UUID()
+    private var detailGeneration = UUID()
+    private var visibilityContext: RecipeSaveContext?
+    var isVisibilityScopeCurrent: Bool {
+        (CommunityVisibilityRouting.isEnabled && visibilityContext?.isCurrent() == true)
+    }
+
     private let service: GlobalMealsServicing
     private let pageSize = 24
     private var activeHomeId: UUID?
@@ -50,6 +57,51 @@ final class GlobalMealsExploreViewModel: ObservableObject {
 
         guard didChangeScope else { return }
         resetAndReloadForActiveHome()
+    }
+
+    func configureVisibility(context: RecipeSaveContext?) {
+                if visibilityContext?.scope != context?.scope || context == nil {
+            invalidatePublicState()
+            activeHomeId = nil
+            homeMealIdsByGlobalMealId = [:]
+        }
+        visibilityContext = context
+    }
+
+    func invalidateVisibilityScope() {
+                visibilityContext = nil
+        invalidatePublicState()
+        activeHomeId = nil
+        homeMealIdsByGlobalMealId = [:]
+    }
+
+    func communityVisibilityDidChange(id: UUID? = nil, visible: Bool? = nil) {
+                // Old pages/details must not reinsert a just-hidden recipe. Home copies
+        // and their persistent lineage are never changed here.
+        if visible == false, let id {
+            trendingMeals.removeAll { $0.id == id }
+            meals.removeAll { $0.id == id }
+        }
+        resetAndReloadForActiveHome()
+    }
+
+    private func invalidatePublicState() {
+        requestGeneration = UUID(); detailGeneration = UUID()
+        loadTask?.cancel(); searchTask?.cancel(); importRefreshTask?.cancel()
+        trendingMeals = []; meals = []; selectedDetail = nil
+        loadedMealIds = []; page = 0; hasMorePages = true
+        isLoadingInitial = false; isLoadingMore = false; isLoadingDetail = false
+        addStates = [:]; addedHomeMealId = nil
+        errorMessage = nil; successMessage = nil
+    }
+
+    private func validateDiscoveryScope() async throws {
+        try Task.checkCancellation()
+
+            guard CommunityVisibilityRouting.isEnabled, let context = visibilityContext,
+                  context.scope.homeID == activeHomeId else { throw RecipeSaveOwnerError.scopeChanged }
+            try await context.validate()
+
     }
 
     func reload() {
@@ -87,32 +139,43 @@ final class GlobalMealsExploreViewModel: ObservableObject {
     }
 
     func loadDetail(for meal: GlobalMeal) async {
-        isLoadingDetail = true
-        errorMessage = nil
-        defer { isLoadingDetail = false }
-
+        let token = UUID(), feedToken = requestGeneration
+        detailGeneration = token
+        selectedDetail = nil; isLoadingDetail = true; errorMessage = nil
+        defer { if detailGeneration == token { isLoadingDetail = false } }
         do {
-            selectedDetail = try await service.fetchDetail(globalMealId: meal.id)
+            try await validateDiscoveryScope()
+            let detail = try await service.fetchDetail(globalMealId: meal.id)
+            try await validateDiscoveryScope()
+            guard detailGeneration == token, requestGeneration == feedToken, detail.meal.id == meal.id else { return }
+            selectedDetail = detail
         } catch {
-            errorMessage = "Homey couldn't load this community recipe."
+            guard detailGeneration == token, requestGeneration == feedToken else { return }
+            selectedDetail = nil
+            if !(error is CancellationError) { errorMessage = "Homey couldn't load this community recipe." }
         }
     }
 
+    func fetchPublicDetail(id: UUID) async throws -> GlobalMealDetail {
+        try await service.fetchDetail(globalMealId: id)
+    }
+
     func dismissDetail() {
-        selectedDetail = nil
+        detailGeneration = UUID(); selectedDetail = nil; isLoadingDetail = false
     }
 
-    func isDeletingCommunityRecipe(_ mealId: UUID) -> Bool {
-        deletingGlobalMealIds.contains(mealId)
-    }
-
-    func addToHome(_ meal: GlobalMeal) async -> GlobalMealAddResult? {
+    func addToHome(_ meal: GlobalMeal, context: RecipeSaveContext? = nil) async -> GlobalMealAddResult? {
+        guard context != nil else {
+            errorMessage = RecipeSaveOwnerError.ownerRequired.localizedDescription
+            return nil
+        }
+        guard context?.isCurrent() != false else { return nil }
         guard let activeHomeId else {
             errorMessage = "Select a Home before adding recipes."
             return nil
         }
 
-        if let existingHomeMealId = homeMealIdsByGlobalMealId[meal.id] {
+        if context == nil, let existingHomeMealId = homeMealIdsByGlobalMealId[meal.id] {
             addedHomeMealId = existingHomeMealId
             successMessage = "Already in Your Recipes"
             return .alreadyExists(homeMealId: existingHomeMealId)
@@ -124,56 +187,28 @@ final class GlobalMealsExploreViewModel: ObservableObject {
         successMessage = nil
 
         do {
-            #if DEBUG
-            print("Add to Home started")
-            print("selected_home_id: \(activeHomeId.uuidString)")
-            print("global_recipe_id: \(meal.id.uuidString)")
-            #endif
 
-            let result = try await service.addGlobalMealToHome(globalMeal: meal, homeId: activeHomeId)
+            try await context?.validate()
+            let result = try await service.addGlobalMealToHome(globalMeal: meal, homeId: activeHomeId, context: context)
+            try await context?.validate()
+            guard self.activeHomeId == activeHomeId, !Task.isCancelled else { return nil }
             let homeMealId = result.homeMealId
-            homeMealIdsByGlobalMealId[meal.id] = homeMealId
-            addStates[meal.id] = .added(homeMealId: homeMealId)
+            if context != nil && result.photoCopyFailed {
+                addStates[meal.id] = .available
+            } else {
+                homeMealIdsByGlobalMealId[meal.id] = homeMealId
+                addStates[meal.id] = .added(homeMealId: homeMealId)
+            }
             addedHomeMealId = homeMealId
             successMessage = result.photoCopyFailed ? "Recipe added, but its photo could not be copied." : "Added to Your Recipes"
-
-            #if DEBUG
-            print("Home recipes refreshed after global add")
-            print("selected_home_id: \(activeHomeId.uuidString)")
-            print("returned_home_meal_id: \(homeMealId.uuidString)")
-            #endif
 
             NotificationCenter.default.post(name: .homeyMealsDidChange, object: nil)
             return result
         } catch {
+            guard self.activeHomeId == activeHomeId, context?.isCurrent() != false, !Task.isCancelled else { return nil }
             addStates[meal.id] = .available
             errorMessage = "Homey couldn't add this recipe to your Home."
             return nil
-        }
-    }
-
-    func deleteCommunityRecipe(_ meal: GlobalMeal) async -> Bool {
-        guard !deletingGlobalMealIds.contains(meal.id) else { return false }
-        deletingGlobalMealIds.insert(meal.id)
-        errorMessage = nil
-        successMessage = nil
-        defer {
-            deletingGlobalMealIds.remove(meal.id)
-        }
-
-        do {
-            try await service.deleteCommunityRecipe(globalMealId: meal.id)
-            removeGlobalMealLocally(id: meal.id)
-            selectedDetail = nil
-            successMessage = "Community recipe deleted."
-            refreshAfterCommunityRecipeDelete()
-            return true
-        } catch MealServiceError.permissionDenied {
-            errorMessage = MealServiceError.permissionDenied.localizedDescription
-            return false
-        } catch {
-            errorMessage = "Homey couldn't delete this community recipe."
-            return false
         }
     }
 
@@ -183,6 +218,16 @@ final class GlobalMealsExploreViewModel: ObservableObject {
     }
 
     private func resetAndReloadForActiveHome() {
+        requestGeneration = UUID(); detailGeneration = UUID(); isLoadingDetail = false
+        importRefreshTask?.cancel()
+
+            trendingMeals = []
+            guard isVisibilityScopeCurrent else {
+                invalidatePublicState()
+                errorMessage = "Community recipes are unavailable. Reopen this view after checking your Home and account."
+                return
+            }
+
         searchTask?.cancel()
         loadTask?.cancel()
         page = 0
@@ -218,9 +263,9 @@ final class GlobalMealsExploreViewModel: ObservableObject {
 
     private func refreshAfterImport(globalRecipeId: UUID, homeMealId: UUID?) async {
         guard activeHomeId != nil else { return }
-
+        let token = requestGeneration
         let currentPage = page
-        let browseCountBefore = meals.count
+
         let normalizedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
         if let homeMealId {
@@ -228,19 +273,8 @@ final class GlobalMealsExploreViewModel: ObservableObject {
             addStates[globalRecipeId] = .added(homeMealId: homeMealId)
         }
 
-        #if DEBUG
-        print("Explore refresh after import started")
-        print("refresh_after_import_started: true")
-        print("global_recipe_id: \(globalRecipeId.uuidString)")
-        if let homeMealId { print("home_meal_id: \(homeMealId.uuidString)") }
-        print("current_sort: \(filters.sort.title)")
-        print("current_filters: cuisine=\(filters.cuisine), maximum_total_time=\(filters.maximumTotalTimeMinutes.map(String.init) ?? "none")")
-        print("current_search: \(searchText)")
-        print("current_page: \(currentPage)")
-        print("in_home_state_updated: \(homeMealId != nil)")
-        #endif
-
         do {
+            try await validateDiscoveryScope()
             async let fetchedMeal = service.fetchGlobalMeal(globalMealId: globalRecipeId)
             async let fetchedTrending = service.fetchTrending(limit: 10)
             async let fetchedFirstPage = service.fetchMeals(
@@ -255,60 +289,49 @@ final class GlobalMealsExploreViewModel: ObservableObject {
             let firstPageMeals = try await fetchedFirstPage
             let latestTrendingMeals = try await fetchedTrending
 
-            guard !Task.isCancelled else { return }
+            try await validateDiscoveryScope()
+            guard requestGeneration == token else { return }
 
             trendingMeals = latestTrendingMeals
             mergeMeals(firstPageMeals)
             mergeGlobalRecipe(importedMeal, normalizedSearch: normalizedSearch)
             refreshPaginationAfterImport(firstPageCount: firstPageMeals.count, previousPage: currentPage)
             refreshAddStates()
-
-            #if DEBUG
-            print("Explore refresh after import completed")
-            print("new_recipe_fetched: true")
-            print("merged_recipe_id: \(importedMeal.id.uuidString)")
-            print("browse_count_before: \(browseCountBefore)")
-            print("browse_count_after: \(meals.count)")
-            print("trending_updated: true")
-            print("refresh_after_import_completed: true")
-            #endif
         } catch {
-            guard !Task.isCancelled else { return }
+            guard requestGeneration == token, !Task.isCancelled else { return }
+             trendingMeals = []; meals = []; selectedDetail = nil
             errorMessage = "Homey couldn't load community recipes."
-            #if DEBUG
-            print("Explore refresh after import failed")
-            print("global_recipe_id: \(globalRecipeId.uuidString)")
-            print(String(reflecting: error))
-            #endif
         }
     }
 
     private func loadInitialData() async {
-        isLoadingInitial = true
-        isLoadingMore = false
-        defer { isLoadingInitial = false }
-
+        let token = requestGeneration
+        isLoadingInitial = true; isLoadingMore = false
+        defer { if requestGeneration == token { isLoadingInitial = false } }
         do {
             guard let activeHomeId else { return }
+            try await validateDiscoveryScope()
             async let loadedTrending = service.fetchTrending(limit: 10)
             async let loadedHomeMeals = service.fetchExistingHomeMeals(homeId: activeHomeId)
-
-            trendingMeals = try await loadedTrending
+            let trending = try await loadedTrending
             let homeMeals = try await loadedHomeMeals
-            homeMealIdsByGlobalMealId = Dictionary(uniqueKeysWithValues: homeMeals.compactMap { meal in
-                guard let originId = meal.globalOriginIdForExplore else { return nil }
-                return (originId, meal.id)
-            })
+            try await validateDiscoveryScope()
+            guard requestGeneration == token else { return }
+            trendingMeals = trending
+            homeMealIdsByGlobalMealId = Dictionary(homeMeals.compactMap { meal in
+                meal.globalOriginIdForExplore.map { ($0, meal.id) }
+            }, uniquingKeysWith: { first, _ in first })
             refreshAddStates()
             await loadPage(reset: true)
         } catch {
-            trendingMeals = []
-            meals = []
+            guard requestGeneration == token, !Task.isCancelled else { return }
+            trendingMeals = []; meals = []; selectedDetail = nil
             errorMessage = "Homey couldn't load community recipes."
         }
     }
 
     private func loadPage(reset: Bool) async {
+        let token = requestGeneration
         if reset {
             page = 0
             loadedMealIds = []
@@ -324,14 +347,15 @@ final class GlobalMealsExploreViewModel: ObservableObject {
             isLoadingMore = true
         }
         defer {
-            if reset {
+            if requestGeneration == token, reset {
                 isLoadingInitial = false
-            } else {
+            } else if requestGeneration == token {
                 isLoadingMore = false
             }
         }
 
         do {
+            try await validateDiscoveryScope()
             let loadedMeals = try await service.fetchMeals(
                 page: page,
                 pageSize: pageSize,
@@ -339,13 +363,17 @@ final class GlobalMealsExploreViewModel: ObservableObject {
                 selectedMealType: selectedMealType,
                 searchText: searchText
             )
+            try await validateDiscoveryScope()
+            guard requestGeneration == token else { return }
             let uniqueMeals = loadedMeals.filter { loadedMealIds.insert($0.id).inserted }
             meals.append(contentsOf: uniqueMeals)
             refreshAddStates()
             hasMorePages = loadedMeals.count == pageSize
             page += 1
         } catch {
-            if reset { meals = [] }
+            guard requestGeneration == token, !Task.isCancelled else { return }
+            meals = []
+             trendingMeals = []; selectedDetail = nil
             errorMessage = "Homey couldn't load community recipes."
         }
     }

@@ -295,7 +295,7 @@
 				CODE_SIGN_ENTITLEMENTS = Homey/Homey.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = JA38J3EZWJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -305,7 +305,7 @@
 				INFOPLIST_FILE = Homey/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Homey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Homey uses the camera so you can take a profile photo.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review.";
 				INFOPLIST_KEY_SUPABASE_PUBLISHABLE_KEY = "$(SUPABASE_PUBLISHABLE_KEY)";
 				INFOPLIST_KEY_SUPABASE_URL = "$(SUPABASE_URL)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -348,7 +348,7 @@
 				CODE_SIGN_ENTITLEMENTS = Homey/Homey.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = JA38J3EZWJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -358,7 +358,7 @@
 				INFOPLIST_FILE = Homey/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Homey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Homey uses the camera so you can take a profile photo.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review.";
 				INFOPLIST_KEY_SUPABASE_PUBLISHABLE_KEY = "$(SUPABASE_PUBLISHABLE_KEY)";
 				INFOPLIST_KEY_SUPABASE_URL = "$(SUPABASE_URL)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
