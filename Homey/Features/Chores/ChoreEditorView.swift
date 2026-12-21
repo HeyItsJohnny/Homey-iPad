@@ -404,12 +404,10 @@ struct ChoreEditorView: View {
             intervalStepper(label: "Every \(viewModel.intervalValue) \(viewModel.intervalValue == 1 ? "week" : "weeks")")
             weekdaySelector
         case .monthly:
-            intervalStepper(label: "Every \(viewModel.intervalValue) \(viewModel.intervalValue == 1 ? "month" : "months")")
-            dayOfMonthPicker
-            helperText("If a month does not contain this date, Homey will use that month's last valid day.")
+            intervalStepper(label: "Every \(4 * viewModel.intervalValue) Weeks")
+            weekdaySelector
         case .everySixMonths:
-            dayOfMonthPicker
-            helperText("Occurs twice per year.")
+            weekdaySelector
         case .annually:
             monthPicker
             dayOfMonthPicker
@@ -439,7 +437,7 @@ struct ChoreEditorView: View {
             }
             .scrollIndicators(.hidden)
 
-            if viewModel.recurrenceOption == .weekly && viewModel.weekdays.isEmpty {
+            if viewModel.recurrenceOption.usesWeekdays && viewModel.weekdays.isEmpty {
                 helperText("Choose at least one weekday.")
             }
         }
@@ -938,9 +936,9 @@ final class ChoreEditorViewModel: ObservableObject {
             let days = ChoreWeekday.summary(for: weekdays)
             return "\(name) will appear every \(intervalValue == 1 ? "week" : "\(intervalValue) weeks") on \(days)\(timeText).\(openText)"
         case .monthly:
-            return "\(name) will appear every \(intervalValue == 1 ? "month" : "\(intervalValue) months") on day \(dayOfMonth)\(timeText).\(openText)"
+            return "\(name) will appear every \(4 * intervalValue) weeks on \(ChoreWeekday.summary(for: weekdays))\(timeText).\(openText)"
         case .everySixMonths:
-            return "\(name) will appear every 6 months on day \(dayOfMonth)\(timeText).\(openText)"
+            return "\(name) will appear every 24 weeks on \(ChoreWeekday.summary(for: weekdays))\(timeText).\(openText)"
         case .annually:
             let month = homeCalendar.monthSymbols[monthOfYear - 1]
             return "\(name) will appear every year on \(month) \(dayOfMonth)\(timeText).\(openText)"
@@ -956,8 +954,15 @@ final class ChoreEditorViewModel: ObservableObject {
         guard TimeZone(identifier: timezone) != nil else { return "This Home needs a valid timezone." }
         if isEditingExistingChore {
             guard let original = loadedDraft else { return "This chore cannot be edited safely." }
-            if let draft = try? makeDraft(), draft.requiresFutureScheduleEdit(comparedTo: original) {
-                return ChoreRepositoryError.futureEditingUnavailable.localizedDescription
+            if let draft = try? makeDraft() {
+                var comparison = draft
+                // Four-week rules now support weekday updates through the existing save contract.
+                if draft.frequency == .monthly && original.frequency == .monthly {
+                    comparison.weekdays = original.weekdays
+                }
+                if comparison.requiresFutureScheduleEdit(comparedTo: original) {
+                    return ChoreRepositoryError.futureEditingUnavailable.localizedDescription
+                }
             }
         }
         if activeHomeId == nil {
@@ -983,7 +988,7 @@ final class ChoreEditorViewModel: ObservableObject {
             return "Open chores cannot have selected assignees."
         }
 
-        if recurrenceOption == .weekly && weekdays.isEmpty {
+        if recurrenceOption.usesWeekdays && weekdays.isEmpty {
             return "Choose at least one weekday."
         }
 
@@ -1070,7 +1075,7 @@ final class ChoreEditorViewModel: ObservableObject {
             try HouseChoreCompatibility.requireSupportedEditor(chore, assignees: assignees.map(\.userId))
             try HouseChoreCompatibility.requireSupportedRecurrence(recurrenceRule)
             apply(chore: chore, recurrenceRule: recurrenceRule, assignees: assignees)
-            loadedDraft = try makeDraft()
+            loadedDraft = try makeDraft(validate: false)
             updateSaveErrorForValidation()
         } catch {
             loadedDraft = nil
@@ -1245,7 +1250,7 @@ final class ChoreEditorViewModel: ObservableObject {
         }
     }
 
-    private func makeDraft() throws -> ChoreTemplateDraft {
+    private func makeDraft(validate: Bool = true) throws -> ChoreTemplateDraft {
         guard let activeHomeId else {
             throw ChoreEditorSaveError.homeUnavailable
         }
@@ -1269,7 +1274,7 @@ final class ChoreEditorViewModel: ObservableObject {
             dueTime: isAllDay ? nil : dueTimeValue(),
             durationMinutes: durationMinutes,
             isAllDay: isAllDay,
-            weekdays: recurrenceOption == .weekly ? weekdays : [],
+            weekdays: recurrenceOption.usesWeekdays ? weekdays : [],
             dayOfMonth: recurrenceOption.usesDayOfMonth ? dayOfMonth : nil,
             monthOfYear: recurrenceOption == .annually ? monthOfYear : nil,
             endType: recurrenceOption == .oneTime ? .afterCount : endType,
@@ -1279,7 +1284,7 @@ final class ChoreEditorViewModel: ObservableObject {
             assigneeIds: Array(assigneeIds)
         )
         draft.iconKey = iconKey
-        return try draft.validated()
+        return validate ? try draft.validated() : draft.normalized
     }
 
     private var occurrenceCountValue: Int? {
@@ -1551,9 +1556,9 @@ enum ChoreRecurrenceOption: String, CaseIterable, Identifiable {
         case .weekly:
             return "Weekly"
         case .monthly:
-            return "Monthly"
+            return "Every 4 Weeks"
         case .everySixMonths:
-            return "Every 6 Months"
+            return "Every 24 Weeks"
         case .annually:
             return "Annually"
         }
@@ -1578,11 +1583,15 @@ enum ChoreRecurrenceOption: String, CaseIterable, Identifiable {
         self != .oneTime
     }
 
+    var usesWeekdays: Bool {
+        self == .weekly || self == .monthly || self == .everySixMonths
+    }
+
     var usesDayOfMonth: Bool {
         switch self {
-        case .monthly, .everySixMonths, .annually:
+        case .annually:
             return true
-        case .oneTime, .daily, .weekly:
+        case .oneTime, .daily, .weekly, .monthly, .everySixMonths:
             return false
         }
     }

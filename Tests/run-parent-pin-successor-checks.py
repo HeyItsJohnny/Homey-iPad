@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='homey-pin-successor-') as directory:
  (p/'PIN.swift').write_text((ADMIN/'HomeAdminPINContracts.swift').read_text().replace('import Supabase\n',''))
  (p/'Controller.swift').write_text((ADMIN/'AdminAccessView.swift').read_text().split('struct AdminAccessView: View {')[0].replace('import SwiftUI\n','import Foundation\n').replace('import Supabase\n',''))
  files = [str(p/f) for f in ['SDK.swift','PIN.swift','Controller.swift']]
- files += [str(ROOT/f) for f in ['Homey/Features/Chores/HouseholdHub/HouseholdHubContracts.swift','Homey/Features/HomeOnboarding/Models/FamilyMembersActivation.swift','Homey/Features/Chores/HouseholdHub/HouseholdHubFamilyMembers.swift','Homey/Features/Chores/WeeklyTasks/WeeklyTasksModels.swift','Homey/Features/Chores/Models/ChoreEnums.swift','Homey/Features/HomeOnboarding/Models/HomeRoles.swift','Tests/ParentPINSuccessorChecks.swift']]
+ files += [str(ROOT/f) for f in ['Homey/Features/Authentication/Models/AccountSessionSupport.swift','Homey/Features/Authentication/Models/HomeyAuthBootstrap.swift','Homey/Features/HomeOnboarding/Models/FamilyMembersActivation.swift','Homey/Features/Chores/WeeklyTasks/WeeklyTasksModels.swift','Homey/Features/Chores/Models/ChoreEnums.swift','Homey/Features/HomeOnboarding/Models/HomeRoles.swift','Tests/ParentPINSuccessorChecks.swift']]
  base = ['xcrun','swiftc','-parse-as-library','-swift-version','6','-module-cache-path',str(p/'cache')]
  for mode, flags in [('Debug',['-D','DEBUG']),('Release',['-O'])]:
   binary=p/mode

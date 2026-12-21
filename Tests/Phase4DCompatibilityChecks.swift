@@ -77,6 +77,51 @@ import Foundation
    check(stored?.roomType?.rawValue == type && stored?.homeId == home, "room classification and home preserved for \(name)")
   }
   repo.people=try [a,b].map{try decode(ChoreTemplateAssignee.self,["template_id":id.uuidString,"user_id":$0.uuidString,"created_at":stamp])}
+  for (frequency, expectedFrequency, interval) in [(QuickSetupFrequency.weekly, ChoreFrequency.weekly, 1), (.everyTwoWeeks, .weekly, 2), (.monthly, .monthly, 1)] {
+   check(frequency.weekdays(for:.wednesday,timezone:zone) == [3],"room Wednesday replaces exact weekday set")
+   check(frequency.choreFrequency == expectedFrequency && frequency.intervalValue == interval,"room default preserves recurrence frequency and interval")
+  }
+  // Four-week compatibility: actual editor, validation and save DTO, with an inert repository.
+  check(ChoreFrequency.monthly.rawValue == "monthly" && ChoreFrequency.monthly.displayName == "Every 4 Weeks", "database enum and four-week label")
+  check(ChoreRecurrenceOption.monthly.usesWeekdays && !ChoreRecurrenceOption.monthly.usesDayOfMonth, "four-week editor uses weekday selector")
+  check(ChoreRecurrenceOption.everySixMonths.title == "Every 24 Weeks" && ChoreRecurrenceOption.everySixMonths.usesWeekdays, "interval six has accurate label and controls")
+  for interval in [1,2,6] {
+   var monthlyRule = rule
+   monthlyRule["frequency"] = "monthly"; monthlyRule["interval_value"] = interval
+   monthlyRule["weekdays"] = [3,5]
+   repo.recurrence = try decode(ChoreRecurrenceRule.self,monthlyRule)
+   try HouseChoreCompatibility.requireSupportedRecurrence(repo.recurrence!)
+   let monthlyEditor = ChoreEditorViewModel(repository:repo)
+   monthlyEditor.updateMembers([.init(userId:a,displayName:"A"),.init(userId:b,displayName:"B")])
+   await monthlyEditor.configure(homeId:home,timezone:zone,mode:.edit(id))
+   check(monthlyEditor.weekdays == [3,5] && monthlyEditor.canSave,"saved monthly weekdays load")
+   check(monthlyEditor.calendarSummary.contains("every \(interval * 4) weeks"),"interval summary uses weeks")
+   monthlyEditor.title = "Unrelated edit"
+   await monthlyEditor.save(currentRole:.admin)
+   let saved = repo.saved.last!
+   check(saved.frequency == .monthly && saved.intervalValue == interval && saved.weekdays == [3,5],"unrelated edit preserves frequency interval weekdays")
+   let wire = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SaveChoreTemplateRPCParameters(draft:saved))) as! [String:Any]
+   check(wire["requested_frequency"] as? String == "monthly" && wire["requested_weekdays"] as? [Int] == [3,5] && wire["requested_day_of_month"] is NSNull,"monthly payload carries weekdays and no month day")
+   let replacementEditor = ChoreEditorViewModel(repository:repo)
+   replacementEditor.updateMembers([.init(userId:a,displayName:"A"),.init(userId:b,displayName:"B")])
+   await replacementEditor.configure(homeId:home,timezone:zone,mode:.edit(id))
+   replacementEditor.weekdays = [3]
+   check(replacementEditor.canSave,"monthly weekday replacement supported")
+   await replacementEditor.save(currentRole:.admin)
+   check(repo.saved.last?.weekdays == [3] && repo.saved.last?.frequency == .monthly,"Wednesday replaces old days and retains four-week recurrence")
+  }
+  var legacyMonthly = rule
+  legacyMonthly["frequency"] = "monthly";legacyMonthly["weekdays"] = [];legacyMonthly["day_of_month"] = 12
+  repo.recurrence = try decode(ChoreRecurrenceRule.self,legacyMonthly)
+  let legacyEditor = ChoreEditorViewModel(repository:repo)
+  legacyEditor.updateMembers([.init(userId:a,displayName:"A"),.init(userId:b,displayName:"B")])
+  await legacyEditor.configure(homeId:home,timezone:zone,mode:.edit(id))
+  check(!legacyEditor.canSave && legacyEditor.weekdays.isEmpty,"legacy monthly prompts for weekday")
+  legacyEditor.toggleWeekday(3)
+  check(legacyEditor.canSave,"legacy monthly editable after explicit Wednesday selection")
+  await legacyEditor.save(currentRole:.admin)
+  check(repo.saved.last?.weekdays == [3] && repo.saved.last?.dayOfMonth == nil,"legacy save uses Wednesday and clears obsolete day")
+  repo.saved = [];repo.recurrence = recurrence
   let editor=ChoreEditorViewModel(repository:repo)
   editor.updateMembers([.init(userId:a,displayName:"A"),.init(userId:b,displayName:"B")])
   await editor.configure(homeId:home,timezone:zone,mode:.edit(id))

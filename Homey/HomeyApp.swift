@@ -49,7 +49,7 @@ struct HomeyApp: App {
     }()
 
     private var calendarOAuthUserID: UUID? {
-        authenticationService.authenticationState == .authenticated && authenticationService.householdHubPrincipal == nil
+        authenticationService.authenticationState == .authenticated
             ? authenticationService.session?.user.id : nil
     }
 

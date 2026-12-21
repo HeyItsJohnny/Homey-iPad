@@ -2142,7 +2142,7 @@ struct SaveChoreTemplateRPCParameters: Encodable {
         requestedDueTime = normalizedDraft.isAllDay ? nil : normalizedDraft.dueTime?.rawValue
         requestedDurationMinutes = normalizedDraft.durationMinutes
         requestedIsAllDay = normalizedDraft.isAllDay
-        requestedWeekdays = normalizedDraft.frequency == .weekly ? normalizedDraft.weekdays.sorted() : []
+        requestedWeekdays = (normalizedDraft.frequency == .weekly || normalizedDraft.frequency == .monthly) ? normalizedDraft.weekdays.sorted() : []
         requestedDayOfMonth = Self.requestedDayOfMonth(for: normalizedDraft)
         requestedMonthOfYear = normalizedDraft.frequency == .yearly ? normalizedDraft.monthOfYear : nil
         requestedEndType = normalizedDraft.frequency == .none ? ChoreRecurrenceEndType.afterCount.rawValue : normalizedDraft.endType.rawValue
@@ -2156,9 +2156,9 @@ struct SaveChoreTemplateRPCParameters: Encodable {
 
     private static func requestedDayOfMonth(for draft: ChoreTemplateDraft) -> Int? {
         switch draft.frequency {
-        case .monthly, .yearly:
+        case .yearly:
             return draft.dayOfMonth
-        case .none, .daily, .weekly:
+        case .none, .daily, .weekly, .monthly:
             return nil
         }
     }

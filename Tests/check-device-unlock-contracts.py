@@ -26,10 +26,6 @@ apply = auth.split('    private func applySession(')[1].split('    func retryAcc
 # is unconditionally classified and binds only after authoritative Auth/role verification.
 personal = apply.split('// Profile failures')[1]
 assert personal.index('initializeProfile(user:') < personal.index('deviceUnlock.bindAccount(user.id)') < personal.index('authenticationState = .authenticated')
-hub = apply.split('if let restricted {')[1].split('guard householdHubPrincipal == nil')[0]
-assert 'HouseholdHubActivation.enrollmentEnabled' in hub and '.restrictedUnavailable' in hub
-assert apply.index('HomeyAuthBootstrap.restrictedPrincipal(') < apply.index('if let restricted {')
-assert hub.index('EmailVerification.permitsHomeAccess(') < hub.index('deviceUnlock.bindAccount(user.id)') < hub.index('authenticationState = .authenticated')
 catch = apply.split('        } catch {')[1]
 assert '.profileInitializationRequired' in catch and 'deviceUnlock.reset' not in catch
 assert 'resetDeviceProtection: true' not in apply

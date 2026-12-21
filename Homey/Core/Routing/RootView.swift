@@ -9,6 +9,7 @@ struct RootView: View {
     @EnvironmentObject private var homeService: HomeService
     @AppStorage("selectedHomeID") private var storedSelectedHomeID = ""
 
+    @State private var needsHomeSelection = false
     @State private var loadedHomeUserID: UUID?
 
     var body: some View {
@@ -44,7 +45,7 @@ struct RootView: View {
             }
         }
         .onChange(of: authenticationService.authenticationState) { _, state in
-            if state == .unauthenticated || state == .emailVerificationRequired || state == .profileInitializationRequired || state == .restrictedUnavailable {
+            if state == .unauthenticated || state == .emailVerificationRequired || state == .profileInitializationRequired {
                 loadedHomeUserID = nil
                 storedSelectedHomeID = ""
                 homeService.clearAuthenticatedState()
@@ -96,20 +97,8 @@ struct RootView: View {
                 .padding(32)
                 .frame(maxWidth: 560)
             }
-        case .restrictedUnavailable:
-            restrictedUnavailableContent
         case .authenticated:
-            if let principal = authenticationService.householdHubPrincipal {
-                if HouseholdHubActivation.authHookVerified && HouseholdHubActivation.enrollmentEnabled {
-                    if deviceUnlock.isEnabled && deviceUnlock.isLocked {
-                        DeviceUnlockView()
-                    } else {
-                        HouseholdHubRootView(principal: principal, accountGeneration: authenticationService.recipeSaveGeneration)
-                    }
-                } else {
-                    restrictedUnavailableContent
-                }
-            } else if deviceUnlock.isEnabled && deviceUnlock.isLocked {
+            if deviceUnlock.isEnabled && deviceUnlock.isLocked {
                 DeviceUnlockView()
             } else if authenticationService.currentUser?.isComplete != true {
                 CompleteProfileView()
@@ -117,23 +106,6 @@ struct RootView: View {
             } else {
                 authenticatedContent
             }
-        }
-    }
-
-    private var restrictedUnavailableContent: some View {
-        ZStack {
-            AuthenticationBackground()
-            VStack(spacing: 24) {
-                Text("Family Hub Unavailable").font(.title.bold())
-                Text(authenticationService.errorMessage ?? "Family Hub is not available on this iPad yet.")
-                Button("Try Again") { Task { await authenticationService.retryAccountInitialization() } }
-                    .buttonStyle(HomeyPrimaryButtonStyle())
-                Button("Sign Out") { Task { await authenticationService.signOut(scope: .local) } }
-                    .buttonStyle(AuthenticationSecondaryButtonStyle())
-            }
-            .disabled(authenticationService.isLoading)
-            .multilineTextAlignment(.center)
-            .padding(32).frame(maxWidth: 560)
         }
     }
 
@@ -145,6 +117,10 @@ struct RootView: View {
                 HomeInvitationOnboardingView()
             } else if homeService.homes.isEmpty {
                 HomeOnboardingView()
+            } else if needsHomeSelection {
+                NavigationStack {
+                    HomeSelectionView(restoresStoredSelectionOnAppear: false, onHomeSelected: { needsHomeSelection = false })
+                }
             } else {
                 HomeyMainView()
             }
@@ -162,11 +138,13 @@ struct RootView: View {
         }
 
         loadedHomeUserID = nil
+        let preferredHomeID = UUID(uuidString: storedSelectedHomeID)
         homeService.restoreSelectedHome(from: storedSelectedHomeID)
         await homeService.loadHomes(for: userID)
         await homeService.loadMyPendingInvitations(for: userID)
         guard !Task.isCancelled, authenticationService.authenticationState == .authenticated,
               authenticationService.currentUser?.id == userID else { return }
+        needsHomeSelection = homeService.homes.count > 1 && !homeService.homes.contains { $0.id == preferredHomeID }
         storedSelectedHomeID = homeService.selectedHomeID?.uuidString ?? ""
         loadedHomeUserID = userID
     }

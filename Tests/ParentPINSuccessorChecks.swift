@@ -89,7 +89,6 @@ import Foundation
         SDKProbe.response = { Data() }
         pending!.resume(returning:success()); await task.value
         check(controller.state == .locked && SDKProbe.names.last == "lock_home_admin_session", "Home switch rejects and revokes late success")
-        check(HouseholdHubActivation.pinV2Authoritative && HouseholdHubActivation.enrollmentEnabled && HouseholdHubActivation.authHookVerified, "reviewed restricted activation preserves independent ordinary V2 service")
         check(!WeeklyTasksActivation.hostedReadsEnabled && !WeeklyTasksActivation.completionEnabled && !WeeklyTasksActivation.approvalsEnabled, "successor leaves Weekly Tasks disabled")
         print("\(mode): \(count) actual PIN transport/service/controller assertions passed")
     }

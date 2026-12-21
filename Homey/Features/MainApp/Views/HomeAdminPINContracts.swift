@@ -23,13 +23,13 @@ nonisolated struct HomeAdminUnlockV2Response: Decodable {
             guard retry_after == nil, let token = session_token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let user = admin_user_id, let role = admin_role, role == .owner || role == .admin,
                   let name = admin_display_name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let date = expires_at,
-                  let expiration = try? HouseholdHubDate.timestamp(date), expiration > now else { throw HomeAdminSessionError.invalidResponse }
+                  let expiration = try? AccountDate.timestamp(date), expiration > now else { throw HomeAdminSessionError.invalidResponse }
             return .init(token: token, adminUserID: user, role: role, displayName: name, expiresAt: expiration)
         case .incorrectPIN, .locked:
             guard session_token == nil, admin_user_id == nil, admin_role == nil,
                   admin_display_name == nil, expires_at == nil else { throw HomeAdminSessionError.invalidResponse }
             if outcome == .locked {
-                guard let date = retry_after, let until = try? HouseholdHubDate.timestamp(date), until > now else { throw HomeAdminSessionError.invalidResponse }
+                guard let date = retry_after, let until = try? AccountDate.timestamp(date), until > now else { throw HomeAdminSessionError.invalidResponse }
                 throw HomeAdminSessionError.locked(until)
             }
             guard retry_after == nil else { throw HomeAdminSessionError.invalidResponse }
@@ -49,10 +49,10 @@ nonisolated struct HomeAdminUnlockV2Response: Decodable {
         let client = SupabaseManager.shared.client
         let requester = try await client.auth.session
         guard !requester.isExpired,
-              let sessionID = HouseholdHubPrincipal.sessionIdentifier(in: requester.accessToken) else { throw HomeAdminSessionError.unlockFailed }
+              let sessionID = HomeyAuthBootstrap.sessionIdentifier(in: requester.accessToken) else { throw HomeAdminSessionError.unlockFailed }
         let result = try await client.rpc("unlock_home_admin_v2", params: HomeAdminUnlockParameters(homeID: homeID, pin: pin)).execute()
         guard let active = client.auth.currentSession, !active.isExpired, active.user.id == requester.user.id,
-              HouseholdHubPrincipal.sessionIdentifier(in: active.accessToken) == sessionID else { throw HomeAdminSessionError.unlockFailed }
+              HomeyAuthBootstrap.sessionIdentifier(in: active.accessToken) == sessionID else { throw HomeAdminSessionError.unlockFailed }
         return result.data
     }
     func lock(homeID: UUID, token: String) async {

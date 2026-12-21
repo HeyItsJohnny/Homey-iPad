@@ -372,9 +372,11 @@ private final class ChoresHomeHubViewModel: ObservableObject {
 
         return Dictionary(grouping: rows, by: \.userID).mapValues {
             $0.sorted {
-                if $0.isCompleted != $1.isCompleted { return !$0.isCompleted }
-                if $0.occurrence.dueAt != $1.occurrence.dueAt { return $0.occurrence.dueAt < $1.occurrence.dueAt }
-                return $0.occurrence.titleSnapshot.localizedCaseInsensitiveCompare($1.occurrence.titleSnapshot) == .orderedAscending
+                let roomOrder = $0.roomName.localizedCaseInsensitiveCompare($1.roomName)
+                if roomOrder != .orderedSame { return roomOrder == .orderedAscending }
+                let choreOrder = $0.occurrence.titleSnapshot.localizedCaseInsensitiveCompare($1.occurrence.titleSnapshot)
+                if choreOrder != .orderedSame { return choreOrder == .orderedAscending }
+                return $0.id < $1.id
             }
         }
     }
@@ -791,15 +793,13 @@ struct ChoresHomeHubView: View {
     ) -> some View {
         let content = VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 11) {
-                AvatarView(
-                    imageURL: member.avatarURL,
-                    initials: member.initials,
+                MemberAvatarView(
+                    member: member,
                     size: 48,
                     accentColor: color,
                     borderColor: .white.opacity(0.72),
                     borderWidth: 2,
-                    showsShadow: false,
-                    accessibilityLabel: member.displayName
+                    showsShadow: false
                 )
                 Text(member.displayName)
                     .font(.title3.weight(.bold))

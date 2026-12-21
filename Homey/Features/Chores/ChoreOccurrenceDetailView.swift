@@ -607,13 +607,9 @@ private final class ChoreOccurrenceDetailViewModel: ObservableObject {
             let prefix = recurrenceRule.intervalValue == 1 ? "Weekly" : "Every \(recurrenceRule.intervalValue) Weeks"
             return dayText.isEmpty ? prefix : "\(prefix) • \(dayText)"
         case .monthly:
-            if recurrenceRule.intervalValue == 6 {
-                return "Every 6 Months"
-            }
-            if let day = recurrenceRule.dayOfMonth {
-                return recurrenceRule.intervalValue == 1 ? "Monthly • Day \(day)" : "Every \(recurrenceRule.intervalValue) Months • Day \(day)"
-            }
-            return recurrenceRule.intervalValue == 1 ? "Monthly" : "Every \(recurrenceRule.intervalValue) Months"
+            let prefix = "Every \(4 * recurrenceRule.intervalValue) Weeks"
+            let days = recurrenceRule.weekdays.sorted().compactMap { ChoreOccurrenceDetailFormatters.weekdayNames[$0] }.joined(separator: ", ")
+            return days.isEmpty ? prefix : "\(prefix) • \(days)"
         case .yearly:
             if let month = recurrenceRule.monthOfYear, let day = recurrenceRule.dayOfMonth {
                 return "Annually • \(ChoreOccurrenceDetailFormatters.monthDay(month: month, day: day))"

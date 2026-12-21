@@ -12,7 +12,7 @@ struct HomeDashboardView: View {
 
     private var parentRequesterKey: String? {
         guard let session = authenticationService.session,
-              let sid = HouseholdHubPrincipal.sessionIdentifier(in: session.accessToken) else { return nil }
+              let sid = HomeyAuthBootstrap.sessionIdentifier(in: session.accessToken) else { return nil }
         return "\(session.user.id).\(sid)"
     }
 

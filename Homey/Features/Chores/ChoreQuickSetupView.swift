@@ -959,7 +959,7 @@ private struct QuickSetupChoreDraft: Identifiable, Equatable {
             durationMinutes: 30,
             isAllDay: true,
             weekdays: frequency.weekdays(for: weekday, timezone: timezone),
-            dayOfMonth: frequency == .monthly ? QuickSetupDateDefaults.dayOfMonth(from: startDate, timezone: timezone) : nil,
+            dayOfMonth: nil,
             monthOfYear: nil,
             endType: .never,
             endsOn: nil,
@@ -992,7 +992,7 @@ private enum QuickSetupFrequency: String, CaseIterable, Identifiable {
         case .everyTwoWeeks:
             return "Every 2 Weeks"
         case .monthly:
-            return "Monthly"
+            return "Every 4 Weeks"
         }
     }
 
@@ -1015,9 +1015,9 @@ private enum QuickSetupFrequency: String, CaseIterable, Identifiable {
         switch self {
         case .multipleTimesWeek:
             return QuickSetupDateDefaults.multipleTimesWeekdays(preferredWeekday: weekday)
-        case .weekly, .everyTwoWeeks:
+        case .weekly, .everyTwoWeeks, .monthly:
             return [QuickSetupDateDefaults.recurrenceWeekday(from: weekday, timezone: timezone)]
-        case .daily, .monthly:
+        case .daily:
             return []
         }
     }
@@ -1745,7 +1745,7 @@ private extension ChoreRoomCleaningFrequency {
         case .everyTwoWeeks:
             return "Every 2 Weeks"
         case .monthly:
-            return "Monthly"
+            return "Every 4 Weeks"
         case .custom:
             return "Custom / No Preference"
         }

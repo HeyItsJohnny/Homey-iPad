@@ -22,7 +22,6 @@ def block(text, token):
 repo = (ROOT / 'Homey/Features/Chores/Data/ChoresRepository.swift').read_text()
 models = (ROOT / 'Homey/Features/Chores/Models/ChoreModels.swift').read_text()
 reader = (FEATURE / 'WeeklyTasksReader.swift').read_text()
-view = (ROOT / 'Homey/Features/Chores/HouseholdHub/HouseholdHubRootView.swift').read_text()
 hub = (ROOT / 'Homey/Features/Chores/ChoresHomeHubView.swift').read_text()
 activation = (FEATURE / 'WeeklyTasksModels.swift').read_text()
 checks = 0
@@ -39,10 +38,6 @@ check('previewRouteEnabled' not in activation, 'no developer route activation sw
 check('showsWeeklyTasksPreview' not in hub and 'Developer Preview' not in hub, 'no developer menu/state')
 check(not (FEATURE / 'WeeklyTasksPreviewView.swift').exists(), 'fixture UI removed from app')
 check(not (FEATURE / 'WeeklyTasksFixtures.swift').exists(), 'fixture provider isolated to Tests')
-check('WeeklyTasksFixtureReader' not in view and 'WeeklyTasksModel(reader: hub)' in view, 'real board uses authoritative hub')
-check('await weekly.moveWeek(-1)' in view and 'await weekly.showToday()' in view and 'week.days' in view, 'production weekly navigation retained')
-check('!HouseholdHubActivation.completionEnabled' in view and 'row.occurrence.requiresPhoto' in view, 'production actions gated and photo denied')
-check('HouseholdHubEnrollmentUnavailableView' not in view, 'no placeholder setup screen')
 for filename in FEATURE.glob('*.swift'):
     text = filename.read_text()
     for forbidden in ['.rpc(', 'client.insert(', 'client.update(', 'client.delete(', '.upload(', 'DailyTaskService', 'calendar_event_id', 'createCalendarEvent', 'ChoresCalendarSyncService']:
@@ -56,8 +51,6 @@ check('private let dailyTaskService = DailyTaskService()' in hub and 'dailyTaskS
 check('choresRepository.submitChoreFromHomeBoard(' in hub, 'active Chores completion still wired')
 check('review_chore_submission_with_admin_session' in (ROOT / 'Homey/Features/MainApp/Views/AdminApprovalsView.swift').read_text(), 'existing server-authorized review path retained')
 check('requested_session_token' in (ROOT / 'Homey/Features/MainApp/Views/AdminAccessView.swift').read_text(), 'existing admin-session contract retained')
-check('LazyVGrid' in view and '.adaptive(minimum: 140)' in view and '.accessibilityLabel' in view, 'retained production adaptive day controls and spoken labels')
-check('.task(id:' in view and 'accountGeneration' in view and '.onDisappear { code = ""; showsParentApprovals = false; hub.forget(); weekly.invalidate() }' in view, 'production scope-bound lifecycle clears capability and weekly rows')
 check('calendar_event_id' not in reader and 'generateHomeOccurrences' not in reader, 'no Calendar linking or generation during weekly reads')
 
 STUBS = r'''

@@ -758,7 +758,7 @@ private struct MyChoresRescheduleSheet: View {
         case .moveUnstarted:
             return "Untouched chores move into the destination week. Existing recurring schedules remain unchanged."
         case .restartSchedule:
-            return "Room cleaning chores will move to each Room's preferred cleaning day. Monthly chores will continue on that weekday each month."
+            return "Room cleaning chores will move to each Room's preferred cleaning day. Every 4 Weeks chores will retain their four-week cycle on that weekday."
         }
     }
 

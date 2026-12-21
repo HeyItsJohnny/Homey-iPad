@@ -51,20 +51,6 @@ import Foundation
         check(row.iconKey == "future-key" && MemberDailyTask(row: row).iconKey == "future-key", "daily projection retains raw key")
         let old = try JSONDecoder().decode(DailyTaskRow.self, from: Data("{\"task_id\":\"\(UUID())\",\"task_name\":\"Daily\",\"points\":1,\"user_id\":\"\(UUID())\",\"is_completed\":false}".utf8))
         check(old.iconKey == nil, "legacy optional field compatibility")
-        let home = UUID(), beneficiary = UUID(), occurrence = UUID()
-        let assignment: [String: Any] = ["occurrence_id": occurrence.uuidString, "assignee_user_id": beneficiary.uuidString,
-            "assignee_name": "No-login person", "title": "Recurring task", "item_type": "task", "due_local_date": "2026-12-14",
-            "status": "awaiting_approval", "points": 7, "requires_approval": true, "requires_photo": false, "icon_key": "future-key"]
-        let boardJSON = try JSONSerialization.data(withJSONObject: ["contract_version": 1,"home_id": home.uuidString,"week_start": "2026-12-14","timezone": "UTC","assignments": [assignment]])
-        let board = try JSONDecoder().decode(HouseholdHubWeek.self, from: boardJSON)
-        try board.validate(home: home, monday: "2026-12-14")
-        let snapshot = try board.snapshot()
-        check(snapshot.occurrences.first?.iconKey == "future-key", "restricted projection retains raw optional metadata")
-        check(snapshot.assignments.first?.userID == beneficiary && snapshot.assignments.first?.status == .awaitingApproval, "icon never changes permanent beneficiary or pending status")
-        check(snapshot.occurrences.first?.points == 7, "task points remain unchanged by icon projection")
-        let week = try WeeklyTasksWeek(containing: HouseholdHubDate.logical("2026-12-14", timezone: "UTC"), timezone: "UTC")
-        let scope = WeeklyTasksScope(homeID: home, userID: Probe.actor, homeGeneration: UUID(), accountGeneration: UUID(), timezone: "UTC", role: "homey_household_hub")
-        check(WeeklyTasksProjection.rows(snapshot, scope: scope, week: week).first?.occurrence.iconKey == "future-key", "member-specific board retains presentation key")
         let native: (TaskIconSaveRoute, String) = (.chore, "save_chore_template_with_icon")
         if TaskIconActivation.hostedContractsVerified {
             check(TaskIconActivation.columns("id")=="id,icon_key", "verified columns only")

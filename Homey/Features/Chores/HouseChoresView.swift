@@ -826,11 +826,9 @@ private enum HouseChoreRecurrenceFormatter {
             let interval = recurrenceRule.intervalValue == 1 ? "Weekly" : "Every \(recurrenceRule.intervalValue) Weeks"
             return "\(interval) • \(weekdaySummary(recurrenceRule.weekdays))"
         case .monthly:
-            if recurrenceRule.intervalValue == 6 {
-                return "Every 6 Months"
-            }
-            let interval = recurrenceRule.intervalValue == 1 ? "Monthly" : "Every \(recurrenceRule.intervalValue) Months"
-            return "\(interval) • Day \(recurrenceRule.dayOfMonth ?? 1)"
+            let interval = "Every \(4 * recurrenceRule.intervalValue) Weeks"
+            let days = weekdaySummary(recurrenceRule.weekdays)
+            return recurrenceRule.weekdays.isEmpty ? interval : "\(interval) • \(days)"
         case .yearly:
             let month = monthName(recurrenceRule.monthOfYear)
             let day = recurrenceRule.dayOfMonth ?? 1

@@ -13,16 +13,16 @@ struct FamilyMemberService {
         guard session.user.id == user.id, !session.isExpired,
               try HomeyAuthBootstrap.kind(in: session.accessToken) == .personal else { throw FamilyMemberError.changedAccount }
         guard let active = client.auth.currentSession,
-              let sid = HouseholdHubPrincipal.sessionIdentifier(in: session.accessToken),
-              try HomeyAuthBootstrap.restrictedPrincipal(candidateToken: session.accessToken, activeToken: active.accessToken,
+              let sid = HomeyAuthBootstrap.sessionIdentifier(in: session.accessToken) else { throw FamilyMemberError.changedAccount }
+        try HomeyAuthBootstrap.validate(candidateToken: session.accessToken, activeToken: active.accessToken,
                 userID: user.id, verifiedUserID: user.id, activeUserID: active.user.id, verifiedRole: user.role,
-                project: "czddjigvnliclcjyxqoc", now: Date()) == nil else { throw FamilyMemberError.changedAccount }
+                project: "czddjigvnliclcjyxqoc", now: Date())
         return (user.id, sid)
     }
     private func check(_ actor: (id: UUID, sid: UUID)) async throws {
         try Task.checkCancellation()
         let active = try await client.auth.session
-        guard active.user.id == actor.id, !active.isExpired, HouseholdHubPrincipal.sessionIdentifier(in: active.accessToken) == actor.sid else { throw FamilyMemberError.changedAccount }
+        guard active.user.id == actor.id, !active.isExpired, HomeyAuthBootstrap.sessionIdentifier(in: active.accessToken) == actor.sid else { throw FamilyMemberError.changedAccount }
     }
     func members(homeID: UUID) async throws -> [FamilyMemberRecord] {
         let user = try await actor()

@@ -53,7 +53,7 @@ enum ChoreFrequency: String, Codable, CaseIterable, Identifiable, Sendable {
         case .weekly:
             return "Weekly"
         case .monthly:
-            return "Monthly"
+            return "Every 4 Weeks"
         case .yearly:
             return "Yearly"
         }
@@ -152,7 +152,7 @@ enum ChoreRoomCleaningFrequency: String, Codable, CaseIterable, Identifiable, Se
         case .everyTwoWeeks:
             return "Every Two Weeks"
         case .monthly:
-            return "Monthly"
+            return "Every 4 Weeks"
         case .custom:
             return "Custom"
         }

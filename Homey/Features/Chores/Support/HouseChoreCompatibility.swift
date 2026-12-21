@@ -38,7 +38,7 @@ nonisolated enum HouseChoreCompatibility {
         case .weekly:
             fieldsSupported = !rule.weekdays.isEmpty && rule.weekdays.allSatisfy { (0...6).contains($0) } && Set(rule.weekdays).count == rule.weekdays.count && rule.dayOfMonth == nil && rule.monthOfYear == nil
         case .monthly:
-            fieldsSupported = rule.weekdays.isEmpty && rule.dayOfMonth.map { (1...31).contains($0) } == true && rule.monthOfYear == nil
+            fieldsSupported = rule.weekdays.allSatisfy { (0...6).contains($0) } && Set(rule.weekdays).count == rule.weekdays.count && (rule.dayOfMonth == nil || rule.dayOfMonth.map { (1...31).contains($0) } == true) && rule.monthOfYear == nil
         case .yearly:
             fieldsSupported = rule.weekdays.isEmpty && rule.dayOfMonth.map { (1...31).contains($0) } == true && rule.monthOfYear.map { (1...12).contains($0) } == true
         }

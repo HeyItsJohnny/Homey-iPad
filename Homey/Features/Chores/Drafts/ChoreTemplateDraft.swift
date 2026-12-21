@@ -96,6 +96,11 @@ struct ChoreTemplateDraft: Equatable, Sendable {
         draft.timezone = timezone.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.assigneeIds = Array(Set(assigneeIds)).sorted { $0.uuidString < $1.uuidString }
 
+        if draft.frequency == .monthly {
+            draft.dayOfMonth = nil
+            draft.monthOfYear = nil
+        }
+
         if draft.frequency == .none {
             draft.endType = .afterCount
             draft.occurrenceCount = 1
@@ -197,8 +202,11 @@ struct ChoreTemplateDraft: Equatable, Sendable {
                 throw ChoreValidationError.invalidWeekday
             }
         case .monthly:
-            guard let dayOfMonth = draft.dayOfMonth, (1...31).contains(dayOfMonth) else {
-                throw ChoreValidationError.monthlyRequiresDayOfMonth
+            guard !draft.weekdays.isEmpty else {
+                throw ChoreValidationError.monthlyRequiresWeekdays
+            }
+            guard draft.weekdays.allSatisfy({ (0...6).contains($0) }) else {
+                throw ChoreValidationError.invalidWeekday
             }
         case .yearly:
             guard let monthOfYear = draft.monthOfYear, (1...12).contains(monthOfYear) else {
@@ -234,7 +242,7 @@ enum ChoreValidationError: LocalizedError, Equatable {
     case openChoreRequiresSingleCompletion
     case weeklyRequiresWeekdays
     case invalidWeekday
-    case monthlyRequiresDayOfMonth
+    case monthlyRequiresWeekdays
     case yearlyRequiresMonthAndDay
     case oneTimeChoreRequiresOneOccurrence
     case allDayChoreCannotHaveDueTime
@@ -262,8 +270,8 @@ enum ChoreValidationError: LocalizedError, Equatable {
             return "Weekly chores require at least one weekday."
         case .invalidWeekday:
             return "Choose valid weekdays."
-        case .monthlyRequiresDayOfMonth:
-            return "Monthly chores require a day of the month."
+        case .monthlyRequiresWeekdays:
+            return "Every 4 Weeks chores require at least one weekday."
         case .yearlyRequiresMonthAndDay:
             return "Yearly chores require a month and day."
         case .oneTimeChoreRequiresOneOccurrence:

@@ -13,13 +13,7 @@ assert 'user.confirmedAt' not in auth
 assert 'verification.errorMessage != nil' in auth.split('func handleEmailVerification')[1].split('func resendVerificationEmail')[0]
 assert 'queuedVerificationURL = url' in auth and 'drainVerificationCallback()' in auth
 apply = auth.split('    private func applySession(')[1].split('    func retryAccountInitialization')[0]
-# Classification/identity validation is unconditional; activation only controls the restricted destination.
-assert apply.index('client.auth.user(jwt:') < apply.index('HomeyAuthBootstrap.restrictedPrincipal(') < apply.index('if let restricted {') < apply.index('initializeProfile(')
-assert apply.index('if let restricted {') < apply.index('if HouseholdHubActivation.authHookVerified')
-hub = apply.split('if let restricted {')[1].split('guard householdHubPrincipal == nil')[0]
-assert 'HouseholdHubActivation.enrollmentEnabled' in hub and '.restrictedUnavailable' in hub
-assert hub.index('EmailVerification.permitsHomeAccess(') < hub.index('authenticationState = .authenticated')
-assert 'currentUser = nil' in hub and 'initializeProfile(' not in hub and 'return' in hub
+assert apply.index('client.auth.user(jwt:') < apply.index('HomeyAuthBootstrap.validate(') < apply.index('initializeProfile(')
 personal = apply.split('// Profile failures')[1]
 assert personal.index('initializeProfile(') < personal.index('authenticationState = .authenticated')
 assert 'revision == authRevision' in apply and 'candidate.isExpired' in apply

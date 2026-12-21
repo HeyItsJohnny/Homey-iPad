@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory(prefix='homey-ipad-task-icons-') as directory:
     (temp/'Calendar.swift').write_text('import Foundation\n'+block((R/'Homey/Features/Calendar/Models/CalendarModels.swift').read_text(),'enum CalendarDateOnlyFormatter'))
     (temp/'Errors.swift').write_text((R/'Homey/Features/Chores/Support/ChoreRepositoryError.swift').read_text().replace('import PostgREST',''))
     files=[temp/'SDK.swift',temp/'PickerAction.swift',temp/'Persistence.swift',temp/'Parameters.swift',temp/'Calendar.swift',temp/'Errors.swift']
-    files += [R/p for p in ['Homey/Features/Chores/Models/ChoreEnums.swift','Homey/Features/Chores/Models/ChoreModels.swift','Homey/Features/Chores/Support/ChoreDateFormatters.swift','Homey/Features/Chores/Drafts/ChoreTemplateDraft.swift','Homey/Features/Chores/DailyTaskModels.swift','Homey/Features/Chores/WeeklyTasks/WeeklyTasksModels.swift','Homey/Features/Chores/HouseholdHub/HouseholdHubContracts.swift','Homey/Features/HomeOnboarding/Models/FamilyMembersActivation.swift','Homey/Features/Authentication/Models/HomeyAuthBootstrap.swift','Tests/TaskIconChecks.swift']]
+    files += [R/p for p in ['Homey/Features/Chores/Models/ChoreEnums.swift','Homey/Features/Chores/Models/ChoreModels.swift','Homey/Features/Chores/Support/ChoreDateFormatters.swift','Homey/Features/Chores/Drafts/ChoreTemplateDraft.swift','Homey/Features/Chores/DailyTaskModels.swift','Homey/Features/Chores/WeeklyTasks/WeeklyTasksModels.swift','Homey/Features/Authentication/Models/AccountSessionSupport.swift','Homey/Features/HomeOnboarding/Models/FamilyMembersActivation.swift','Homey/Features/Authentication/Models/HomeyAuthBootstrap.swift','Tests/TaskIconChecks.swift']]
     catalog=(R/'Homey/Features/Chores/Icons/TaskIconCatalog.swift').read_text()
     files += [temp/'Catalog.swift']
     assert 'static let hostedContractsVerified = true' in catalog
@@ -99,8 +99,6 @@ assert '@State private var draft' not in picker and picker.count('selection = ')
 assert all(s not in picker for s in ['TaskIconPersistence', 'Supabase', '.onDisappear', '.onChange', 'onDismiss:'])
 assert 'typeSize.isAccessibilitySize' in picker and '.isSelected' in picker and '.fixedSize(horizontal: false, vertical: true)' in picker
 assert '.disabled(!TaskIconActivation.hostedContractsVerified)' in picker and 'HomeyColors' not in picker
-restricted=(R/'Homey/Features/Chores/HouseholdHub/HouseholdHubTransport.swift').read_text()
-assert 'TaskIconPersistence' not in restricted and 'set_task_icon' not in restricted
 meta=(R/'Homey/Features/Chores/Icons/TaskIconMetadataEditor.swift').read_text()
 assert 'TaskIconPersistence.set(' in meta and all(s not in meta for s in ['generateOccurrences(', 'replaceFutureOccurrences(', 'refreshFutureOccurrenceAssignees('])
 assert 'Button("Save")' in meta and '.interactiveDismissDisabled(saving)' in meta

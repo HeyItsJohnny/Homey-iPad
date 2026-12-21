@@ -16,7 +16,7 @@ nonisolated enum TaskIconSaveRoute {
     }
 }
 
-/// Ordinary personal-parent persistence only. Restricted board transport never calls this type.
+/// Uses the signed-in account and validates its session before metadata writes.
 @MainActor enum TaskIconPersistence {
     private static func scope() async throws -> (UUID, UUID) {
         let client = SupabaseManager.shared.client
@@ -24,16 +24,16 @@ nonisolated enum TaskIconSaveRoute {
         let user = try await client.auth.user(jwt: session.accessToken)
         guard user.role == "authenticated", !user.isAnonymous, user.emailConfirmedAt != nil,
               let active = client.auth.currentSession,
-              let sid = HouseholdHubPrincipal.sessionIdentifier(in: session.accessToken),
-              try HomeyAuthBootstrap.restrictedPrincipal(candidateToken: session.accessToken, activeToken: active.accessToken,
+              let sid = HomeyAuthBootstrap.sessionIdentifier(in: session.accessToken) else { throw TaskIconError.scope }
+        try HomeyAuthBootstrap.validate(candidateToken: session.accessToken, activeToken: active.accessToken,
                 userID: session.user.id, verifiedUserID: user.id, activeUserID: active.user.id, verifiedRole: user.role,
-                project: "czddjigvnliclcjyxqoc", now: Date()) == nil else { throw TaskIconError.scope }
+                project: "czddjigvnliclcjyxqoc", now: Date())
         return (user.id, sid)
     }
     private static func check(_ scope: (UUID, UUID)) throws {
         try Task.checkCancellation()
         guard let active = SupabaseManager.shared.client.auth.currentSession, !active.isExpired,
-              active.user.id == scope.0, HouseholdHubPrincipal.sessionIdentifier(in: active.accessToken) == scope.1 else { throw TaskIconError.scope }
+              active.user.id == scope.0, HomeyAuthBootstrap.sessionIdentifier(in: active.accessToken) == scope.1 else { throw TaskIconError.scope }
     }
     static func set(homeID: UUID, recordID: UUID, engine: TaskIconEngine, key: String?) async throws {
         guard TaskIconActivation.hostedContractsVerified else { throw TaskIconError.unavailable }

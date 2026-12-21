@@ -509,17 +509,27 @@ struct HomeMemberRow: View {
 struct MemberAvatarView: View {
     let member: HomeMemberDisplay
     var size: CGFloat = 38
+    var accentColor: Color? = nil
+    var borderColor: Color = HomeyTheme.surfacePrimary
+    var borderWidth: CGFloat = 3
+    var showsShadow = true
 
     var body: some View {
         Group {
             if let data = member.familyRecord?.avatarData, let image = FamilyMemberPhoto.preview(data) {
-                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle()).privacySensitive()
+                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+                    .overlay(Circle().stroke(borderColor, lineWidth: borderWidth))
+                    .privacySensitive()
+                    .accessibilityLabel("Avatar for \(member.displayName)")
             } else {
                 AvatarView(
             imageURL: member.avatarURL,
             initials: member.initials,
             size: size,
-            accentColor: avatarColor,
+            accentColor: accentColor ?? avatarColor,
+            borderColor: borderColor,
+            borderWidth: borderWidth,
+            showsShadow: showsShadow,
             accessibilityLabel: "Avatar for \(member.displayName)"
                 )
             }

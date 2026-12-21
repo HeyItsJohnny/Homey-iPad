@@ -43,10 +43,6 @@ for marker in ['func submitChore(', 'func submitChoreAsAdmin(', 'func skipChore(
 for marker in ['func fetchPausedTemplates(', 'func fetchArchivedTemplates(']:check('fetchTemplates(' in block(repo,marker),marker+' uses shared predicate')
 check('replaceFutureOccurrences' not in block(editor,'func save(currentRole:') and 'syncMissingCalendarEvents' not in block(editor,'func save(currentRole:'),'editor never implicitly replaces future work or mirrors Calendar')
 check('.eq("item_type", value: "task")' in read('Homey/Features/Chores/WeeklyTasks/WeeklyTasksReader.swift') or 'ChoreItemType.task.rawValue' in read('Homey/Features/Chores/WeeklyTasks/WeeklyTasksReader.swift'),'separate gated task reader')
-for path,flags in [('Homey/Features/Chores/WeeklyTasks/WeeklyTasksModels.swift',['classificationInstalled','hostedReadsEnabled','completionEnabled','approvalsEnabled','photoCompletionReady']),('Homey/Features/Chores/HouseholdHub/HouseholdHubContracts.swift',['authHookVerified','enrollmentEnabled','boardReadsEnabled','completionEnabled','pinV2Authoritative']),('Homey/Features/Chores/HouseholdHub/QR/FamilyHubQRContract.swift',['signInEnabled']),('Homey/Features/Chores/HouseholdHub/Approvals/RestrictedApprovalContracts.swift',['readContractInstalled','queueReadsEnabled','reviewEnabled'])]:
- for flag in flags:
-  value = 'true' if '/HouseholdHub/' in path else 'false'
-  check(f'static let {flag} = {value}' in read(path),flag+' reviewed Release value')
 check('static var installed: Self { .v2 }' in read('Homey/Features/MainApp/Views/HomeAdminPINContracts.swift') and 'HOMEY_PARENT_PIN_V2_COMPILE_CHECK' not in read('Homey.xcodeproj/project.pbxproj'),'official PIN V2 selector is unconditional; obsolete flag absent from project')
 STUB=r"""
 import Foundation
@@ -86,6 +82,9 @@ for marker in ['struct RetiredChoreResult:', 'struct ChoreOccurrenceReplacementR
 sources+='\n@MainActor\n'+block(editor,'final class ChoreEditorViewModel:')
 for marker in ['enum ChoreRecurrenceOption:', 'private struct ChoreWeekday:', 'private enum ChoreEditorSaveError:']:
  sources+='\n'+block(editor,marker)
+quickSetup = read('Homey/Features/Chores/ChoreQuickSetupView.swift')
+for marker in ['private enum QuickSetupFrequency:', 'private enum QuickSetupWeekday:', 'private enum QuickSetupDateDefaults {']:
+ sources += '\n' + block(quickSetup, marker).replace('private enum', 'enum', 1)
 with tempfile.TemporaryDirectory(prefix='homey-phase4d-') as tmp:
  p=Path(tmp);(p/'Production.swift').write_text(sources)
  for config in ['Debug','Release']:

@@ -239,14 +239,17 @@ final class HomeService: ObservableObject {
         do {
             try await requireVerifiedAccount(expectedID: currentUser.id)
             let responses: [HomeMemberListResponse] = try await client.rpc("get_family_chore_members", params: GetHomeMembersParameters(targetHomeId: homeID)).execute().value
+            let familyRecords = try await FamilyMemberService().members(homeID: homeID)
             try await requireVerifiedAccount(expectedID: currentUser.id)
             guard request == assignmentRequest, generation == recipeSaveGeneration, account == accountRevision, selectedHomeID == homeID else { return }
             guard responses.count <= 100, Set(responses.map(\.userID)).count == responses.count, responses.allSatisfy({ $0.homeID == homeID }) else { throw FamilyMemberError.invalidResponse }
+            let recordsByID = Dictionary(uniqueKeysWithValues: familyRecords.map { ($0.id, $0) })
             assignmentMembers = responses.map { response in
                 HomeMemberDisplay(id: response.membershipID, homeId: response.homeID, userId: response.userID, role: response.role,
                     joinedAt: response.joinedAt, displayOrder: response.displayOrder, firstName: response.firstName,
                     lastName: response.lastName, profileDisplayName: response.displayName, email: response.email,
-                    avatarURL: response.avatarURL, isCurrentUser: response.authUserID == currentUser.id)
+                    avatarURL: recordsByID[response.userID]?.avatarURL ?? response.avatarURL,
+                    isCurrentUser: response.authUserID == currentUser.id, familyRecord: recordsByID[response.userID])
             }
             assignmentHomeID = homeID
         } catch {
