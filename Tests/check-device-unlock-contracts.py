@@ -22,7 +22,14 @@ clear = auth.split('    private func clearSession(')[1].split('    private func 
 assert 'resetDeviceProtection: Bool = false' in clear
 assert 'deviceUnlock.reset()' in clear and 'deviceUnlock.sessionBecameUnavailable()' in clear
 apply = auth.split('    private func applySession(')[1].split('    func retryAccountInitialization')[0]
-assert apply.index('initializeProfile(user:') < apply.index('deviceUnlock.bindAccount(user.id)') < apply.index('authenticationState = .authenticated')
+# Personal accounts bind unlock after profile initialization. Restricted hub bootstrap
+# is unconditionally classified and binds only after authoritative Auth/role verification.
+personal = apply.split('// Profile failures')[1]
+assert personal.index('initializeProfile(user:') < personal.index('deviceUnlock.bindAccount(user.id)') < personal.index('authenticationState = .authenticated')
+hub = apply.split('if let restricted {')[1].split('guard householdHubPrincipal == nil')[0]
+assert 'HouseholdHubActivation.enrollmentEnabled' in hub and '.restrictedUnavailable' in hub
+assert apply.index('HomeyAuthBootstrap.restrictedPrincipal(') < apply.index('if let restricted {')
+assert hub.index('EmailVerification.permitsHomeAccess(') < hub.index('deviceUnlock.bindAccount(user.id)') < hub.index('authenticationState = .authenticated')
 catch = apply.split('        } catch {')[1]
 assert '.profileInitializationRequired' in catch and 'deviceUnlock.reset' not in catch
 assert 'resetDeviceProtection: true' not in apply

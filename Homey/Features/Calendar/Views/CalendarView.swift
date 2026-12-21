@@ -609,9 +609,6 @@ struct CalendarView: View {
             if let occurrence {
                 #if DEBUG
                 print("========== CHORE CALENDAR ROUTE ==========")
-                print("calendar_event_id: \(event.eventId.uuidString)")
-                print("occurrence_id: \(occurrence.id.uuidString)")
-                print("==========================================")
                 #endif
                 chorePresentation = ChoreCalendarPresentation(occurrence: occurrence)
                 return
@@ -620,7 +617,6 @@ struct CalendarView: View {
             if eventLooksLikeChoreEvent(event) {
                 #if DEBUG
                 print("Unable to find linked chore occurrence")
-                print("calendar_event_id: \(event.eventId.uuidString)")
                 #endif
                 choreRouteErrorMessage = "This calendar event is linked to a chore, but Homey could not find the chore occurrence."
                 return
@@ -633,8 +629,6 @@ struct CalendarView: View {
 
             #if DEBUG
             print("Unable to resolve chore-linked calendar event")
-            print("calendar_event_id: \(event.eventId.uuidString)")
-            print(String(reflecting: error))
             #endif
 
             if eventLooksLikeChoreEvent(event) {
@@ -672,8 +666,6 @@ struct CalendarView: View {
         } catch {
             #if DEBUG
             print("Unable to resolve chore-linked calendar event")
-            print("calendar_event_id: \(event.eventId.uuidString)")
-            print(String(reflecting: error))
             #endif
             return nil
         }

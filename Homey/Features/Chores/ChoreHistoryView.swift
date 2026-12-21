@@ -39,7 +39,7 @@ struct ChoreHistoryView: View {
                 await configureViewModel()
             }
         }
-        .onChange(of: homeService.membersForSelectedHome()) { _, _ in
+        .onChange(of: homeService.assignmentMembersForSelectedHome()) { _, _ in
             Task { await configureViewModel() }
         }
         .task {
@@ -82,8 +82,8 @@ struct ChoreHistoryView: View {
                     ChoreHistoryLoadingView()
                 } else if viewModel.activities.isEmpty {
                     ChoreMessageState(
-                        title: "No Chore Activity Yet",
-                        message: viewModel.canSelectMembers ? "No activity for this member yet." : "Completed chores, rewards, and point activity will appear here.",
+                        title: viewModel.hasMoreActivities ? "No Chore Activity on This Page" : "No Chore Activity Yet",
+                        message: viewModel.hasMoreActivities ? "Load more to view earlier activity." : (viewModel.canSelectMembers ? "No activity for this member yet." : "Completed chores, rewards, and point activity will appear here."),
                         systemImage: "clock"
                     )
                 } else {
@@ -133,7 +133,7 @@ struct ChoreHistoryView: View {
             return
         }
 
-        await homeService.loadMembers(for: selectedHomeID, currentUser: currentUser)
+        await homeService.loadAssignmentMembers(for: selectedHomeID, currentUser: currentUser)
     }
 
     private func configureViewModel() async {
@@ -141,7 +141,7 @@ struct ChoreHistoryView: View {
             homeId: homeService.selectedHomeID,
             currentUserId: authenticationService.currentUser?.id,
             currentRole: currentRole,
-            members: homeService.membersForSelectedHome()
+            members: homeService.assignmentMembersForSelectedHome()
         )
     }
 
@@ -279,6 +279,7 @@ private struct ChoreHistoryActivityList: View {
 }
 
 private struct ChoreHistoryActivityRow: View {
+    @EnvironmentObject private var homeService: HomeService
     let activity: ChoreHistoryActivity
     let onTap: () -> Void
 
@@ -306,7 +307,7 @@ private struct ChoreHistoryActivityRow: View {
                             .lineLimit(2)
                     }
 
-                    Text(activity.occurredAt.historyFormattedDate)
+                    Text(ChoreDateOnlyFormatter.display(activity.occurredAt, timezone: homeService.selectedHome()?.timezone ?? "UTC", timeStyle: .short))
                         .font(.caption)
                         .foregroundStyle(HomeyTheme.textSecondary)
                 }
@@ -365,13 +366,15 @@ private final class ChoreHistoryViewModel: ObservableObject {
             return
         }
 
+        let participantID = members.first(where: { $0.isCurrentUser })?.userId ?? (FamilyMembersActivation.backendInstalled ? nil : currentUserId)
+        guard let participantID else { reset(); return }
         let sortedMembers = HomeMemberDisplay.sorted(members)
         let canSelectMembers = (currentRole == .owner || currentRole == .admin) && !sortedMembers.isEmpty
         let previousHomeId = activeHomeId
         let previousSelectedMemberId = selectedMemberId
 
         activeHomeId = homeId
-        self.currentUserId = currentUserId
+        self.currentUserId = participantID
         self.currentRole = currentRole
         self.members = sortedMembers
         self.canSelectMembers = canSelectMembers
@@ -379,7 +382,7 @@ private final class ChoreHistoryViewModel: ObservableObject {
         let validSelection = selectedMemberId.flatMap { selectedId in
             sortedMembers.contains { $0.userId == selectedId } ? selectedId : nil
         }
-        let nextSelectedMemberId = canSelectMembers ? (validSelection ?? currentUserId) : currentUserId
+        let nextSelectedMemberId = canSelectMembers ? (validSelection ?? participantID) : participantID
         selectedMemberId = nextSelectedMemberId
 
         if previousHomeId != homeId || previousSelectedMemberId != nextSelectedMemberId || activities.isEmpty {
@@ -426,9 +429,9 @@ private final class ChoreHistoryViewModel: ObservableObject {
                     currentRole: loadingRole
                 )
                 guard self.selectedMemberId == loadingMemberId else { return }
-                activities.append(contentsOf: nextPage)
-                nextOffset += pageSize
-                hasMoreActivities = nextPage.count == pageSize
+                activities.append(contentsOf: nextPage.activities)
+                nextOffset += nextPage.scannedCount
+                hasMoreActivities = nextPage.scannedCount == pageSize
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -494,9 +497,9 @@ private final class ChoreHistoryViewModel: ObservableObject {
                 currentRole: currentRole
             )
             guard activeLoadId == loadId, self.selectedMemberId == selectedMemberId else { return }
-            activities = firstPage
-            nextOffset = pageSize
-            hasMoreActivities = firstPage.count == pageSize
+            activities = firstPage.activities
+            nextOffset = firstPage.scannedCount
+            hasMoreActivities = firstPage.scannedCount == pageSize
         } catch {
             guard activeLoadId == loadId, self.selectedMemberId == selectedMemberId else { return }
             activities = []

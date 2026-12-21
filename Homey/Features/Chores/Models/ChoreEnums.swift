@@ -332,6 +332,8 @@ enum ChoreApprovalDecision: String, Codable, CaseIterable, Identifiable, Sendabl
 
 enum ChorePointTransactionType: String, Codable, CaseIterable, Identifiable, Sendable {
     case choreEarned = "chore_earned"
+    case taskEarned = "task_earned"
+    case taskReversal = "task_reversal"
     case adminAdjustment = "admin_adjustment"
     case rewardRedemption = "reward_redemption"
     case rewardRefund = "reward_refund"
@@ -340,6 +342,10 @@ enum ChorePointTransactionType: String, Codable, CaseIterable, Identifiable, Sen
 
     var displayName: String {
         switch self {
+        case .taskEarned:
+            return "Task Earned"
+        case .taskReversal:
+            return "Task Reversal"
         case .choreEarned:
             return "Chore Earned"
         case .adminAdjustment:

@@ -760,7 +760,7 @@ struct ChoreQuickSetupView: View {
 
     private func generationEndDate(startDate: Date) -> Date {
         let basis = max(Date(), startDate)
-        return Calendar.current.date(
+        return ChoreDateOnlyFormatter.calendar(timezone: timezone).date(
             byAdding: .day,
             value: ChoresRepository.defaultGenerationWindowDays,
             to: basis
@@ -781,20 +781,7 @@ struct ChoreQuickSetupView: View {
         draft: ChoreTemplateDraft
     ) {
         #if DEBUG
-        let semanticWeekday = QuickSetupWeekday(roomPreference: chore.weekday)
-            ?? QuickSetupWeekday.current(timezone: timezone)
         print("========== QUICK SETUP CHORE RECURRENCE ==========")
-        print("chore: \(chore.title)")
-        print("room_preference_semantic_day: \(room.preferredCleaningWeekday.map { QuickSetupWeekday(roomPreference: $0)?.displayName ?? $0.displayName } ?? "No Preference")")
-        print("room_stored_value: \(room.preferredCleaningWeekday?.rawValue.description ?? "nil")")
-        print("draft_semantic_day: \(semanticWeekday.displayName)")
-        print("draft_room_value: \(semanticWeekday.roomPreferenceValue)")
-        print("swift_calendar_weekday: \(semanticWeekday.swiftCalendarWeekday)")
-        print("backend_postgres_dow: \(semanticWeekday.postgresDow)")
-        print("recurrence_weekdays: \(draft.weekdays.sorted())")
-        print("frequency: \(draft.frequency.rawValue)")
-        print("interval: \(draft.intervalValue)")
-        print("==================================================")
         #endif
     }
 }
@@ -906,6 +893,7 @@ private struct QuickSetupRoomDraft: Identifiable, Equatable {
 }
 
 private struct QuickSetupChoreDraft: Identifiable, Equatable {
+    var iconKey: String? = nil
     let id = UUID()
     var title: String
     var frequency: QuickSetupFrequency
@@ -954,7 +942,7 @@ private struct QuickSetupChoreDraft: Identifiable, Equatable {
 
     func makeTemplateDraft(homeId: UUID, roomId: UUID, timezone: String) throws -> ChoreTemplateDraft {
         let startDate = QuickSetupDateDefaults.startDate(for: frequency, weekday: weekday, timezone: timezone)
-        return try ChoreTemplateDraft(
+        var draft = ChoreTemplateDraft(
             homeId: homeId,
             title: title,
             roomId: roomId,
@@ -978,7 +966,9 @@ private struct QuickSetupChoreDraft: Identifiable, Equatable {
             occurrenceCount: nil,
             timezone: timezone,
             assigneeIds: Array(assigneeIds)
-        ).validated()
+        )
+        draft.iconKey = iconKey
+        return try draft.validated()
     }
 }
 
@@ -1604,6 +1594,7 @@ private struct QuickSetupAssignmentsCard: View {
                 .font(.headline)
                 .foregroundStyle(HomeyTheme.textPrimary)
 
+            TaskIconField(selection: $room.chores[choreIndex].iconKey)
             Picker("Assignment", selection: $room.chores[choreIndex].assignmentMode) {
                 Text("Leave Open").tag(ChoreAssignmentMode.open)
                 Text("Assign People").tag(ChoreAssignmentMode.assigned)

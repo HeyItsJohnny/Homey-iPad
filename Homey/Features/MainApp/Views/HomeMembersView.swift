@@ -6,6 +6,11 @@ struct HomeMembersView: View {
 
     var onClose: () -> Void = {}
 
+    @State private var familyRecords: [FamilyMemberRecord] = []
+    @State private var selectedFamilyRecord: FamilyMemberRecord?
+    @State private var showsAddFamilyMember = false
+    @State private var showsAddOptions = false
+    @State private var familyLoadID = UUID()
     @State private var isShowingInviteSheet = false
     @State private var successMessage: String?
     @State private var invitationToCancel: HomeInvitationDisplay?
@@ -18,7 +23,10 @@ struct HomeMembersView: View {
     }
 
     private var members: [HomeMemberDisplay] {
-        homeService.membersForSelectedHome()
+        if FamilyMembersActivation.backendInstalled {
+            return familyRecords.map { $0.display(currentUserID: authenticationService.currentUser?.id ?? UUID()) }
+        }
+        return homeService.membersForSelectedHome()
     }
 
     private var pendingInvitations: [HomeInvitationDisplay] {
@@ -26,8 +34,8 @@ struct HomeMembersView: View {
     }
 
     private var memberCountText: String {
-        let count = homeService.memberCountForSelectedHome() ?? selectedHome?.memberCount ?? members.count
-        return "\(count) \(count == 1 ? "Member" : "Members")"
+        let count = FamilyMembersActivation.backendInstalled ? familyRecords.count : (homeService.memberCountForSelectedHome() ?? selectedHome?.memberCount ?? members.count)
+        return "\(count) \(count == 1 ? "Family Member" : "Family Members")"
     }
 
     private var hasLoadedMembers: Bool {
@@ -81,6 +89,20 @@ struct HomeMembersView: View {
         .task(id: selectedHome?.id) {
             await loadDataIfNeeded()
         }
+        .confirmationDialog("Add Family Member", isPresented: $showsAddOptions, titleVisibility: .visible) {
+            Button("Add Without Email") { showsAddFamilyMember = true }.disabled(!FamilyMembersActivation.backendInstalled)
+            Button("Invite by Email") { isShowingInviteSheet = true }
+        }
+        .sheet(isPresented: $showsAddFamilyMember) {
+            if let home = selectedHome {
+                FamilyMemberEditorView(homeID: home.id, member: nil) { Task { await refreshAllData() } }
+            }
+        }
+        .sheet(item: $selectedFamilyRecord) { record in
+            FamilyMemberDetailsView(member: record, canManage: canManageInvitations) { Task { await refreshAllData() } }
+        }
+        .onChange(of: homeService.recipeSaveGeneration) { _, _ in familyRecords = []; selectedFamilyRecord = nil; showsAddFamilyMember = false; familyLoadID = UUID() }
+        .onChange(of: authenticationService.recipeSaveGeneration) { _, _ in familyRecords = []; selectedFamilyRecord = nil; showsAddFamilyMember = false; familyLoadID = UUID() }
         .sheet(isPresented: $isShowingInviteSheet) {
             InviteMemberSheet(
                 selectedHome: selectedHome,
@@ -123,7 +145,7 @@ struct HomeMembersView: View {
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("Members")
+                    Text("Family Members")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(HomeyTheme.textPrimary)
                         .accessibilityAddTraits(.isHeader)
@@ -148,17 +170,17 @@ struct HomeMembersView: View {
             if canManageInvitations {
                 Button {
                     successMessage = nil
-                    isShowingInviteSheet = true
+                    showsAddOptions = true
                 } label: {
                     HStack(spacing: 9) {
                         Image(systemName: "person.badge.plus")
-                        Text("Invite Member")
+                        Text("Add Family Member")
                     }
                 }
                 .buttonStyle(HomeyPrimaryButtonStyle())
                 .frame(width: 190)
                 .disabled(homeService.isCreatingInvitation)
-                .accessibilityLabel("Invite Member")
+                .accessibilityLabel("Add Family Member")
             }
 
             Button {
@@ -185,7 +207,7 @@ struct HomeMembersView: View {
     private var membersCard: some View {
         VStack(alignment: .leading, spacing: 18) {
             sectionHeading(
-                title: "Current Members",
+                title: "Family Members",
                 subtitle: "People with access to this home."
             )
 
@@ -198,7 +220,10 @@ struct HomeMembersView: View {
                     emptyState
                 } else {
                     ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
-                        HomeMemberRow(member: member)
+                        Button {
+                            selectedFamilyRecord = member.familyRecord
+                        } label: { HomeMemberRow(member: member) }
+                        .buttonStyle(.plain).disabled(member.familyRecord == nil)
 
                         if index < members.count - 1 {
                             Divider()
@@ -212,7 +237,7 @@ struct HomeMembersView: View {
         .padding(24)
         .dashboardCard(cornerRadius: HomeyRadius.page)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Members list")
+        .accessibilityLabel("Family Members list")
     }
 
     private var pendingInvitationsSection: some View {
@@ -378,7 +403,21 @@ struct HomeMembersView: View {
 
     // MARK: - Loading
 
+    private func loadFamilyRecords() async {
+        guard FamilyMembersActivation.backendInstalled, let home = selectedHome?.id, let actor = authenticationService.currentUser?.id else { return }
+        let request = UUID(); familyLoadID = request
+        do {
+            let records = try await FamilyMemberService().members(homeID: home)
+            guard familyLoadID == request, selectedHome?.id == home, authenticationService.currentUser?.id == actor else { return }
+            familyRecords = records
+        } catch {
+            guard familyLoadID == request, selectedHome?.id == home else { return }
+            familyRecords = []; homeService.membersErrorMessage = "Family Members could not be loaded. Please try again."
+        }
+    }
+
     private func loadDataIfNeeded() async {
+        await loadFamilyRecords()
         guard let selectedHome, let currentUser = authenticationService.currentUser else {
             return
         }
@@ -388,11 +427,12 @@ struct HomeMembersView: View {
     }
 
     private func refreshAllData() async {
+        await loadFamilyRecords()
         guard let selectedHome, let currentUser = authenticationService.currentUser else {
             return
         }
 
-        await homeService.refreshMembers(for: selectedHome.id, currentUser: currentUser)
+        await homeService.loadAssignmentMembers(for: selectedHome.id, currentUser: currentUser)
         await homeService.refreshPendingInvitations(for: selectedHome.id)
     }
 
@@ -444,7 +484,7 @@ struct HomeMemberRow: View {
                     }
                 }
 
-                Text(member.email ?? "Email unavailable")
+                Text(member.familyRecord.map { $0.loginConnected ? "Login Connected" : "No Login Connected" } ?? "Login Connected")
                     .font(.subheadline)
                     .foregroundStyle(HomeyTheme.textSecondary)
                     .lineLimit(1)
@@ -471,13 +511,19 @@ struct MemberAvatarView: View {
     var size: CGFloat = 38
 
     var body: some View {
-        AvatarView(
+        Group {
+            if let data = member.familyRecord?.avatarData, let image = FamilyMemberPhoto.preview(data) {
+                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle()).privacySensitive()
+            } else {
+                AvatarView(
             imageURL: member.avatarURL,
             initials: member.initials,
             size: size,
             accentColor: avatarColor,
             accessibilityLabel: "Avatar for \(member.displayName)"
-        )
+                )
+            }
+        }
     }
 
     private var avatarColor: Color {
@@ -639,7 +685,7 @@ private struct InviteMemberSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Invite Member")
+                            Text("Add Family Member")
                                 .font(.system(size: 32, weight: .bold, design: .rounded))
                                 .foregroundStyle(HomeyTheme.textPrimary)
 

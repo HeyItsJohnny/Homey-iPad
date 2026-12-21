@@ -34,6 +34,28 @@ struct ChoreLocalTime: Codable, Hashable, Sendable, RawRepresentable {
 }
 
 enum ChoreDateOnlyFormatter {
+    static func display(_ date: Date, timezone: String, dateStyle: DateFormatter.Style = .medium, timeStyle: DateFormatter.Style = .none) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar(timezone: timezone)
+        formatter.timeZone = formatter.calendar.timeZone
+        formatter.locale = .autoupdatingCurrent
+        formatter.dateStyle = dateStyle; formatter.timeStyle = timeStyle
+        return formatter.string(from: date)
+    }
+    static func calendar(timezone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timezone) ?? TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }
+    static func date(from value: String, timezone: String) -> Date? {
+        guard let zone = TimeZone(identifier: timezone), value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return nil }
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian); formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone; formatter.dateFormat = "yyyy-MM-dd"; formatter.isLenient = false
+        guard let date = formatter.date(from: value), formatter.string(from: date) == value else { return nil }
+        return date
+    }
+
     static func string(from date: Date, timezone: String) -> String {
         CalendarDateOnlyFormatter.string(from: date, timezone: timezone)
     }

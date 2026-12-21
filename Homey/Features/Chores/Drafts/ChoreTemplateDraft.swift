@@ -1,6 +1,7 @@
 import Foundation
 
 struct ChoreTemplateDraft: Equatable, Sendable {
+    var iconKey: String? = nil
     var id: UUID?
     var homeId: UUID
     var title: String
@@ -94,8 +95,6 @@ struct ChoreTemplateDraft: Equatable, Sendable {
         draft.instructions = instructions.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.timezone = timezone.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.assigneeIds = Array(Set(assigneeIds)).sorted { $0.uuidString < $1.uuidString }
-        draft.categoryId = nil
-        draft.requiresPhoto = false
 
         if draft.frequency == .none {
             draft.endType = .afterCount
@@ -112,13 +111,24 @@ struct ChoreTemplateDraft: Equatable, Sendable {
         if draft.assignmentMode == .open {
             draft.assigneeIds = []
             draft.completionMode = .single
-        } else if draft.assigneeIds.count <= 1 {
-            draft.completionMode = .single
-        } else {
-            draft.completionMode = .everyone
         }
 
         return draft
+    }
+
+    func isIconOnlyChange(from original: Self) -> Bool {
+        var candidate = self, baseline = original
+        candidate.iconKey = nil; baseline.iconKey = nil
+        return id != nil && iconKey != original.iconKey && candidate == baseline
+    }
+
+    func requiresFutureScheduleEdit(comparedTo original: Self) -> Bool {
+        assignmentMode != original.assignmentMode || completionMode != original.completionMode ||
+        Set(assigneeIds) != Set(original.assigneeIds) || frequency != original.frequency ||
+        intervalValue != original.intervalValue || startDate != original.startDate || dueTime != original.dueTime ||
+        durationMinutes != original.durationMinutes || isAllDay != original.isAllDay || weekdays != original.weekdays ||
+        dayOfMonth != original.dayOfMonth || monthOfYear != original.monthOfYear || endType != original.endType ||
+        endsOn != original.endsOn || occurrenceCount != original.occurrenceCount || timezone != original.timezone
     }
 
     func validated() throws -> ChoreTemplateDraft {
@@ -140,7 +150,7 @@ struct ChoreTemplateDraft: Equatable, Sendable {
             throw ChoreValidationError.durationMustBePositive
         }
 
-        guard draft.roomId != nil else {
+        guard draft.id != nil || draft.roomId != nil else {
             throw ChoreValidationError.roomRequired
         }
 

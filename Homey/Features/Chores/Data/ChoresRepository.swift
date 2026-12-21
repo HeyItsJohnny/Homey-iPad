@@ -387,7 +387,7 @@ final class ChoresRepository {
     }
 
     func fetchMyPendingRewardRedemptions(homeId: UUID) async throws -> [ChoreRewardRedemption] {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
 
         do {
             try await requireAuthenticatedSession()
@@ -416,7 +416,7 @@ final class ChoresRepository {
     }
 
     func fetchMyRewardRedemptions(homeId: UUID, limit: Int, offset: Int) async throws -> [ChoreRewardRedemption] {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
         return try await fetchRewardRedemptions(homeId: homeId, userId: userId, limit: limit, offset: offset, currentRole: .member)
     }
 
@@ -427,7 +427,7 @@ final class ChoresRepository {
         offset: Int,
         currentRole: HomeMemberRole?
     ) async throws -> [ChoreRewardRedemption] {
-        let authenticatedUserId = try await authenticatedUserId()
+        let authenticatedUserId = try await participantId(homeId: homeId)
         guard authenticatedUserId == userId || currentRole == .owner || currentRole == .admin else {
             throw ChoreRepositoryError.ownerOrAdminRequired
         }
@@ -566,12 +566,14 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let templates: [ChoreTemplate] = try await client
                 .from("chore_templates")
-                .select()
+                .select(TaskIconActivation.columns("id,home_id,title,description,instructions,category_id,room_id,assignment_mode,completion_mode,points_value,requires_approval,requires_photo,contributes_to_room_cleaning,is_active,is_archived,created_by,updated_by,created_at,updated_at,item_type"))
+                .eq("item_type", value: HouseChoreCompatibility.itemType)
                 .eq("home_id", value: homeId.uuidString)
                 .order("title", ascending: true)
                 .execute()
                 .value
-            return includeArchived ? templates : templates.filter { $0.archivedAt == nil }
+            for template in templates { try HouseChoreCompatibility.requireChore(template) }
+            return includeArchived ? templates : templates.filter { !$0.isArchivedRecord }
         } catch {
             logChoreError(error, operation: "chore_templates.select", homeId: homeId)
             throw ChoreRepositoryError.map(error)
@@ -583,11 +585,13 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let templates: [ChoreTemplate] = try await client
                 .from("chore_templates")
-                .select()
+                .select(TaskIconActivation.columns("id,home_id,title,description,instructions,category_id,room_id,assignment_mode,completion_mode,points_value,requires_approval,requires_photo,contributes_to_room_cleaning,is_active,is_archived,created_by,updated_by,created_at,updated_at,item_type"))
+                .eq("item_type", value: HouseChoreCompatibility.itemType)
                 .eq("id", value: id.uuidString)
                 .limit(1)
                 .execute()
                 .value
+            if let template = templates.first { try HouseChoreCompatibility.requireChore(template) }
             return templates.first
         } catch {
             logChoreError(error, operation: "chore_templates.select_one", categoryId: id)
@@ -600,7 +604,8 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let assignees: [ChoreTemplateAssignee] = try await client
                 .from("chore_template_assignees")
-                .select()
+                .select(TaskIconActivation.hostedContractsVerified ? "*,chore_templates!inner(item_type,icon_key)" : "*,chore_templates!inner(item_type)")
+                .eq("chore_templates.item_type", value: HouseChoreCompatibility.itemType)
                 .eq("template_id", value: templateId.uuidString)
                 .order("created_at", ascending: true)
                 .execute()
@@ -617,7 +622,8 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let rules: [ChoreRecurrenceRule] = try await client
                 .from("chore_recurrence_rules")
-                .select()
+                .select(TaskIconActivation.hostedContractsVerified ? "*,chore_templates!inner(item_type,icon_key)" : "*,chore_templates!inner(item_type)")
+                .eq("chore_templates.item_type", value: HouseChoreCompatibility.itemType)
                 .eq("template_id", value: templateId.uuidString)
                 .limit(1)
                 .execute()
@@ -639,7 +645,8 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let rules: [ChoreRecurrenceRule] = try await client
                 .from("chore_recurrence_rules")
-                .select()
+                .select(TaskIconActivation.hostedContractsVerified ? "*,chore_templates!inner(item_type,icon_key)" : "*,chore_templates!inner(item_type)")
+                .eq("chore_templates.item_type", value: HouseChoreCompatibility.itemType)
                 .in("template_id", values: uniqueTemplateIds.map(\.uuidString))
                 .execute()
                 .value
@@ -660,7 +667,8 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let occurrences: [ChoreOccurrence] = try await client
                 .from("chore_occurrences")
-                .select()
+                .select(TaskIconActivation.hostedContractsVerified ? "*,chore_templates!inner(item_type,icon_key)" : "*,chore_templates!inner(item_type)")
+                .eq("chore_templates.item_type", value: HouseChoreCompatibility.itemType)
                 .in("template_id", values: uniqueTemplateIds.map(\.uuidString))
                 .eq("status", value: ChoreOccurrenceStatus.completed.rawValue)
                 .order("completed_at", ascending: false)
@@ -676,13 +684,14 @@ final class ChoresRepository {
     func saveTemplate(draft: ChoreTemplateDraft) async throws -> UUID {
         do {
             try await requireAuthenticatedSession()
+            if let id = draft.id {
+                guard let template = try await fetchTemplate(id: id), template.homeId == draft.homeId else { throw ChoreRepositoryError.classificationUnavailable }
+                try HouseChoreCompatibility.requireChore(template)
+            }
             let validatedDraft = try draft.validated()
             let parameters = SaveChoreTemplateRPCParameters(draft: validatedDraft)
             logSaveChoreTemplateRequest(parameters)
-            let templateId: UUID = try await client
-                .rpc("save_chore_template", params: parameters)
-                .execute()
-                .value
+            let templateId = try await TaskIconPersistence.save(route: .chore, parameters: parameters, key: validatedDraft.iconKey)
             return templateId
         } catch {
             logChoreError(error, operation: "save_chore_template", homeId: draft.homeId)
@@ -697,6 +706,7 @@ final class ChoresRepository {
     ) async throws {
         do {
             try await requireAuthenticatedSession()
+            guard try await fetchTemplate(id: templateId) != nil else { throw ChoreRepositoryError.classificationUnavailable }
             try await client
                 .from("chore_templates")
                 .update(ChoreTemplateRoomCleaningMetadataPayload(
@@ -712,6 +722,7 @@ final class ChoresRepository {
     }
 
     func retireChore(templateId: UUID, effectiveFrom: Date) async throws -> RetiredChoreResult {
+        guard HouseChoreCompatibility.futureScheduleEditsAvailable else { throw ChoreRepositoryError.futureEditingUnavailable }
         do {
             try await requireAuthenticatedSession()
             let parameters = RetireChoreTemplateRPCParameters(templateId: templateId, effectiveFrom: effectiveFrom)
@@ -733,6 +744,7 @@ final class ChoresRepository {
     }
 
     func refreshFutureOccurrenceAssignees(templateId: UUID, effectiveFrom: Date) async throws -> ChoreAssignmentRefreshResult {
+        guard HouseChoreCompatibility.futureScheduleEditsAvailable else { throw ChoreRepositoryError.futureEditingUnavailable }
         do {
             try await requireAuthenticatedSession()
             let parameters = RefreshChoreOccurrenceAssigneesRPCParameters(templateId: templateId, effectiveFrom: effectiveFrom)
@@ -755,6 +767,7 @@ final class ChoresRepository {
     }
 
     func replaceFutureOccurrences(templateId: UUID, effectiveFrom: Date, generateThrough: Date, timezone: String) async throws -> ChoreOccurrenceReplacementResult {
+        guard HouseChoreCompatibility.futureScheduleEditsAvailable else { throw ChoreRepositoryError.futureEditingUnavailable }
         do {
             try await requireAuthenticatedSession()
             let parameters = ReplaceFutureChoreOccurrencesRPCParameters(
@@ -783,27 +796,12 @@ final class ChoresRepository {
     private func logSaveChoreTemplateRequest(_ parameters: SaveChoreTemplateRPCParameters) {
         #if DEBUG
         print("========== SAVE CHORE RPC ==========")
-        print("operation: save_chore_template")
-        print("home_id: \(parameters.requestedHomeId.uuidString)")
-        print("chore_id: \(parameters.requestedChoreId?.uuidString ?? "nil")")
-        print("assignment_mode: \(parameters.requestedAssignmentMode)")
-        print("completion_mode: \(parameters.requestedCompletionMode)")
-        print("frequency: \(parameters.requestedFrequency)")
-        print("interval: \(parameters.requestedIntervalValue)")
-        print("start_date: \(parameters.requestedStartDate)")
-        print("is_all_day: \(parameters.requestedIsAllDay)")
-        print("assignee_count: \(parameters.requestedAssigneeIds.count)")
-        print("=============================================")
         #endif
     }
 
     private func logRetireChoreRequest(templateId: UUID, effectiveFrom: Date) {
         #if DEBUG
         print("========== CHORE OPERATION ==========")
-        print("operation: retire_chore_template")
-        print("chore_id: \(templateId.uuidString)")
-        print("effective_from: \(ChoreTimestampFormatter.string(from: effectiveFrom))")
-        print("=====================================")
         #endif
     }
 
@@ -820,21 +818,12 @@ final class ChoresRepository {
     private func logChoreAssignmentRefresh(templateId: UUID, result: ChoreAssignmentRefreshResult) {
         #if DEBUG
         print("========== CHORE ASSIGNMENT REFRESH ==========")
-        print("chore_id: \(templateId.uuidString)")
-        print("future_occurrences_updated: \(result.futureOccurrencesUpdated)")
-        print("new_assignee_count: \(result.newAssigneeCount)")
-        print("==============================================")
         #endif
     }
 
     private func logFutureScheduleReplacementRequest(_ parameters: ReplaceFutureChoreOccurrencesRPCParameters) {
         #if DEBUG
         print("========== CHORE OPERATION ==========")
-        print("operation: replace_future_chore_occurrences")
-        print("chore_id: \(parameters.requestedTemplateId.uuidString)")
-        print("effective_from: \(parameters.effectiveFrom)")
-        print("generate_through: \(parameters.generateThrough)")
-        print("=====================================")
         #endif
     }
 
@@ -853,6 +842,7 @@ final class ChoresRepository {
     func generateOccurrences(templateId: UUID, through endDate: Date, timezone: String = TimeZone.autoupdatingCurrent.identifier) async throws -> [ChoreOccurrence] {
         do {
             try await requireAuthenticatedSession()
+            guard try await fetchTemplate(id: templateId) != nil else { throw ChoreRepositoryError.classificationUnavailable }
             let parameters = GenerateChoreOccurrencesRPCParameters(templateId: templateId, through: endDate, timezone: timezone)
             logGenerateChoreOccurrencesRequest(parameters)
             let occurrenceIds: [UUID] = try await client
@@ -867,27 +857,19 @@ final class ChoresRepository {
     }
 
     func generateHomeOccurrences(homeId: UUID, through endDate: Date, timezone: String = TimeZone.autoupdatingCurrent.identifier) async throws -> [ChoreOccurrence] {
-        do {
-            try await requireAuthenticatedSession()
-            let parameters = GenerateHomeChoreOccurrencesRPCParameters(homeId: homeId, through: endDate, timezone: timezone)
-            let occurrenceIds: [UUID] = try await client
-                .rpc("generate_home_chore_occurrences", params: parameters)
-                .execute()
-                .value
-            return try await fetchOccurrences(ids: occurrenceIds)
-        } catch {
-            logChoreError(error, operation: "generate_home_chore_occurrences", homeId: homeId)
-            throw ChoreRepositoryError.map(error)
+        // A House Chores refresh must not generate Task occurrences as a side effect.
+        // Reuse the same installed single-template generator; no second engine.
+        let templates = try await fetchTemplates(homeId: homeId)
+        var occurrences: [ChoreOccurrence] = []
+        for template in templates where template.isActive && !template.isArchivedRecord {
+            occurrences += try await generateOccurrences(templateId: template.id, through: endDate, timezone: timezone)
         }
+        return occurrences
     }
 
     private func logGenerateChoreOccurrencesRequest(_ parameters: GenerateChoreOccurrencesRPCParameters) {
         #if DEBUG
         print("========== CHORE OPERATION ==========")
-        print("operation: generate_chore_occurrences")
-        print("chore_id: \(parameters.requestedChoreId.uuidString)")
-        print("generate_through: \(parameters.generateThrough)")
-        print("=====================================")
         #endif
     }
 
@@ -897,7 +879,8 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let occurrences: [ChoreOccurrence] = try await client
                 .from("chore_occurrences")
-                .select()
+                .select(TaskIconActivation.hostedContractsVerified ? "*,chore_templates!inner(item_type,icon_key)" : "*,chore_templates!inner(item_type)")
+                .eq("chore_templates.item_type", value: HouseChoreCompatibility.itemType)
                 .eq("home_id", value: homeId.uuidString)
                 .gte("due_at", value: ChoreTimestampFormatter.string(from: startDate))
                 .lt("due_at", value: ChoreTimestampFormatter.string(from: endDate))
@@ -915,19 +898,11 @@ final class ChoresRepository {
     private func logFetchedOccurrences(_ occurrences: [ChoreOccurrence]) {
         #if DEBUG
         print("========== CHORE OCCURRENCES LOADED ==========")
-        print("occurrence_count: \(occurrences.count)")
-        if let firstOccurrence = occurrences.first {
-            print("first_occurrence_id: \(firstOccurrence.id.uuidString)")
-            print("first_occurrence_status: \(firstOccurrence.status.rawValue)")
-            print("first_occurrence_points_snapshot: \(firstOccurrence.pointsValueSnapshot)")
-            print("first_occurrence_has_calendar_event: \(firstOccurrence.calendarEventId != nil)")
-        }
-        print("==============================================")
         #endif
     }
 
     func fetchMyOccurrences(homeId: UUID, from startDate: Date, through endDate: Date) async throws -> [ChoreOccurrence] {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
         let occurrences = try await fetchOccurrences(homeId: homeId, from: startDate, through: endDate)
         var visible: [ChoreOccurrence] = []
         for occurrence in occurrences {
@@ -948,7 +923,8 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let occurrences: [ChoreOccurrence] = try await client
                 .from("chore_occurrences")
-                .select()
+                .select(TaskIconActivation.hostedContractsVerified ? "*,chore_templates!inner(item_type,icon_key)" : "*,chore_templates!inner(item_type)")
+                .eq("chore_templates.item_type", value: HouseChoreCompatibility.itemType)
                 .eq("id", value: id.uuidString)
                 .limit(1)
                 .execute()
@@ -979,7 +955,8 @@ final class ChoresRepository {
             try await requireAuthenticatedSession()
             let occurrences: [ChoreOccurrence] = try await client
                 .from("chore_occurrences")
-                .select()
+                .select(TaskIconActivation.hostedContractsVerified ? "*,chore_templates!inner(item_type,icon_key)" : "*,chore_templates!inner(item_type)")
+                .eq("chore_templates.item_type", value: HouseChoreCompatibility.itemType)
                 .eq("home_id", value: homeId.uuidString)
                 .eq("status", value: status.rawValue)
                 .order("due_at", ascending: true)
@@ -1048,42 +1025,11 @@ final class ChoresRepository {
     }
 
     func fetchOccurrence(calendarEventId: UUID) async throws -> ChoreOccurrence? {
-        do {
-            try await requireAuthenticatedSession()
-            let occurrences: [ChoreOccurrence] = try await client
-                .from("chore_occurrences")
-                .select()
-                .eq("calendar_event_id", value: calendarEventId.uuidString)
-                .limit(1)
-                .execute()
-                .value
-            return occurrences.first
-        } catch {
-            logChoreError(error, operation: "chore_occurrences.select_calendar_event", categoryId: calendarEventId)
-            throw ChoreRepositoryError.map(error)
-        }
+        return nil
     }
 
     func fetchOccurrences(calendarEventIds: [UUID]) async throws -> [ChoreOccurrence] {
-        let uniqueCalendarEventIds = Array(Set(calendarEventIds))
-        guard !uniqueCalendarEventIds.isEmpty else {
-            return []
-        }
-
-        do {
-            try await requireAuthenticatedSession()
-            let occurrences: [ChoreOccurrence] = try await client
-                .from("chore_occurrences")
-                .select()
-                .in("calendar_event_id", values: uniqueCalendarEventIds.map(\.uuidString))
-                .order("due_at", ascending: true)
-                .execute()
-                .value
-            return occurrences
-        } catch {
-            logChoreError(error, operation: "chore_occurrences.select_calendar_events")
-            throw ChoreRepositoryError.map(error)
-        }
+        return []
     }
 
     func fetchOccurrenceAssignees(occurrenceId: UUID) async throws -> [ChoreOccurrenceAssignee] {
@@ -1126,17 +1072,7 @@ final class ChoresRepository {
     }
 
     func linkCalendarEvent(occurrenceId: UUID, calendarEventId: UUID) async throws {
-        do {
-            try await requireAuthenticatedSession()
-            try await client
-                .from("chore_occurrences")
-                .update(LinkCalendarEventPayload(calendarEventId: calendarEventId))
-                .eq("id", value: occurrenceId.uuidString)
-                .execute()
-        } catch {
-            logChoreError(error, operation: "chore_occurrences.link_calendar_event", categoryId: occurrenceId)
-            throw ChoreRepositoryError.map(error)
-        }
+        throw ChoreRepositoryError.calendarLinkUnavailable
     }
 
     func refreshChoreSchedule(
@@ -1166,25 +1102,7 @@ final class ChoresRepository {
         isAllDay: Bool,
         timezone: String
     ) async throws {
-        guard endAt >= dueAt else { throw ChoreRepositoryError.invalidDateRange }
-        do {
-            try await requireAuthenticatedSession()
-            try await client
-                .from("chore_occurrences")
-                .update(UpdateOccurrenceSchedulePayload(
-                    dueAt: dueAt,
-                    endAt: endAt,
-                    dueLocalDate: dueLocalDate,
-                    dueTime: dueTime,
-                    isAllDay: isAllDay,
-                    timezone: timezone
-                ))
-                .eq("id", value: occurrenceId.uuidString)
-                .execute()
-        } catch {
-            logChoreError(error, operation: "chore_occurrences.update_schedule", categoryId: occurrenceId)
-            throw ChoreRepositoryError.map(error)
-        }
+        throw ChoreRepositoryError.calendarLinkUnavailable
     }
 
     // MARK: - State Transitions
@@ -1195,6 +1113,7 @@ final class ChoresRepository {
 
     @discardableResult
     func startChore(occurrenceId: UUID) async throws -> ChoreOccurrence {
+        guard try await fetchOccurrence(id: occurrenceId) != nil else { throw ChoreRepositoryError.classificationUnavailable }
         do {
             try await requireAuthenticatedSession()
             let updatedOccurrence: ChoreOccurrence = try await client
@@ -1210,6 +1129,8 @@ final class ChoresRepository {
     }
 
     func submitChore(occurrenceId: UUID, note: String?, photoPath: String?) async throws -> UUID {
+        guard let occurrence = try await fetchOccurrence(id: occurrenceId) else { throw ChoreRepositoryError.classificationUnavailable }
+        guard !occurrence.requiresPhoto || !(photoPath?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) else { throw ChoreRepositoryError.requiredPhotoMissing }
         do {
             try await requireAuthenticatedSession()
             let submissionId: UUID = try await client
@@ -1231,6 +1152,8 @@ final class ChoresRepository {
     }
 
     func submitChoreAsAdmin(occurrenceId: UUID, forUserId: UUID, note: String?, photoPath: String?) async throws -> UUID {
+        guard let occurrence = try await fetchOccurrence(id: occurrenceId) else { throw ChoreRepositoryError.classificationUnavailable }
+        guard !occurrence.requiresPhoto || !(photoPath?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) else { throw ChoreRepositoryError.requiredPhotoMissing }
         do {
             try await requireAuthenticatedSession()
             let submissionId: UUID = try await client
@@ -1253,6 +1176,7 @@ final class ChoresRepository {
     }
 
     func skipChore(occurrenceId: UUID) async throws -> UUID {
+        guard try await fetchOccurrence(id: occurrenceId) != nil else { throw ChoreRepositoryError.classificationUnavailable }
         do {
             try await requireAuthenticatedSession()
             let skippedOccurrenceId: UUID = try await client
@@ -1267,6 +1191,7 @@ final class ChoresRepository {
     }
 
     func skipChoreAsAdmin(occurrenceId: UUID, forUserId: UUID) async throws -> UUID {
+        guard try await fetchOccurrence(id: occurrenceId) != nil else { throw ChoreRepositoryError.classificationUnavailable }
         do {
             try await requireAuthenticatedSession()
             let skippedOccurrenceId: UUID = try await client
@@ -1287,6 +1212,8 @@ final class ChoresRepository {
     }
 
     func submitChoreFromHomeBoard(occurrenceId: UUID, assigneeUserId: UUID, note: String?, photoPath: String?) async throws -> UUID {
+        guard let occurrence = try await fetchOccurrence(id: occurrenceId) else { throw ChoreRepositoryError.classificationUnavailable }
+        guard !occurrence.requiresPhoto || !(photoPath?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) else { throw ChoreRepositoryError.requiredPhotoMissing }
         do {
             try await requireAuthenticatedSession()
             let submissionId: UUID = try await client
@@ -1347,13 +1274,18 @@ final class ChoresRepository {
         }
     }
 
+    private func participantId(homeId: UUID) async throws -> UUID {
+        let authID = try await authenticatedUserId()
+        return try await FamilyMemberService().participantID(homeID: homeId, authUserID: authID)
+    }
+
     func fetchMyPointBalance(homeId: UUID) async throws -> Int {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
         return try await fetchPointBalance(homeId: homeId, userId: userId, currentRole: .member)
     }
 
     func fetchPointBalance(homeId: UUID, userId: UUID, currentRole: HomeMemberRole?) async throws -> Int {
-        let authenticatedUserId = try await authenticatedUserId()
+        let authenticatedUserId = try await participantId(homeId: homeId)
         guard authenticatedUserId == userId || currentRole == .owner || currentRole == .admin else {
             throw ChoreRepositoryError.ownerOrAdminRequired
         }
@@ -1375,7 +1307,7 @@ final class ChoresRepository {
     }
 
     func fetchMyPointTransactions(homeId: UUID, limit: Int, offset: Int) async throws -> [ChorePointTransaction] {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
         return try await fetchPointTransactions(homeId: homeId, userId: userId, limit: limit, offset: offset, currentRole: .member)
     }
 
@@ -1386,7 +1318,7 @@ final class ChoresRepository {
         offset: Int,
         currentRole: HomeMemberRole?
     ) async throws -> [ChorePointTransaction] {
-        let authenticatedUserId = try await authenticatedUserId()
+        let authenticatedUserId = try await participantId(homeId: homeId)
         guard authenticatedUserId == userId || currentRole == .owner || currentRole == .admin else {
             throw ChoreRepositoryError.ownerOrAdminRequired
         }
@@ -1511,8 +1443,8 @@ final class ChoresRepository {
         limit: Int,
         offset: Int,
         currentRole: HomeMemberRole?
-    ) async throws -> [ChoreHistoryActivity] {
-        let authenticatedUserId = try await authenticatedUserId()
+    ) async throws -> ChoreHistoryPage {
+        let authenticatedUserId = try await participantId(homeId: homeId)
         guard authenticatedUserId == userId || currentRole == .owner || currentRole == .admin else {
             throw ChoreRepositoryError.ownerOrAdminRequired
         }
@@ -1531,7 +1463,13 @@ final class ChoresRepository {
                 )
                 .execute()
                 .value
-            return activities
+            var visible: Set<UUID> = []
+            for id in Set(activities.compactMap(\.occurrenceId)) {
+                if let occurrence = try await fetchOccurrence(id: id), occurrence.homeId == homeId {
+                    visible.insert(id)
+                }
+            }
+            return HouseChoreCompatibility.historyPage(activities, visibleOccurrenceIDs: visible)
         } catch {
             logChoreError(error, operation: "get_chore_history", homeId: homeId, categoryId: userId)
             throw ChoreRepositoryError.map(error)
@@ -1546,6 +1484,7 @@ final class ChoresRepository {
         mode: ChoreRescheduleMode,
         timezone: String
     ) async throws -> ChoreReschedulePreview {
+        guard HouseChoreCompatibility.futureScheduleEditsAvailable else { throw ChoreRepositoryError.futureEditingUnavailable }
         do {
             try await requireAuthenticatedSession()
             let rows: [ChoreReschedulePreview] = try await client
@@ -1584,6 +1523,7 @@ final class ChoresRepository {
         generateThrough: Date,
         timezone: String
     ) async throws -> ChoreRescheduleResult {
+        guard HouseChoreCompatibility.futureScheduleEditsAvailable else { throw ChoreRepositoryError.futureEditingUnavailable }
         do {
             try await requireAuthenticatedSession()
             let rows: [ChoreRescheduleResult] = try await client
@@ -1617,7 +1557,7 @@ final class ChoresRepository {
     // MARK: - Prepared Queries
 
     func fetchMyActionableOccurrences(homeId: UUID, from startDate: Date, through endDate: Date) async throws -> [ChoreOccurrence] {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
         let occurrences = try await fetchMyOccurrences(homeId: homeId, from: startDate, through: endDate)
         var actionableOccurrences: [ChoreOccurrence] = []
 
@@ -1648,7 +1588,7 @@ final class ChoresRepository {
         let occurrences = try await fetchMyOccurrences(homeId: homeId, from: weekStart, through: nextWeekStart)
         var occurrenceIds: Set<UUID> = []
 
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
 
         for occurrence in occurrences {
             guard occurrence.dueAt >= weekStart,
@@ -1676,7 +1616,7 @@ final class ChoresRepository {
     }
 
     func fetchMyCompletedHistory(homeId: UUID, from startDate: Date, through endDate: Date) async throws -> [ChoreOccurrence] {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
         let occurrences = try await fetchMyOccurrences(homeId: homeId, from: startDate, through: endDate)
         var completedOccurrences: [ChoreOccurrence] = []
 
@@ -1709,7 +1649,7 @@ final class ChoresRepository {
     }
 
     func fetchMyActionChoreCount(homeId: UUID) async throws -> Int {
-        let userId = try await authenticatedUserId()
+        let userId = try await participantId(homeId: homeId)
         let actionableStatuses: [ChoreOccurrenceStatus] = [.notStarted, .inProgress, .needsRedo]
         var actionableOccurrenceIds: Set<UUID> = []
 
@@ -1742,7 +1682,7 @@ final class ChoresRepository {
     }
 
     func fetchArchivedTemplates(homeId: UUID) async throws -> [ChoreTemplate] {
-        try await fetchTemplates(homeId: homeId, includeArchived: true).filter { $0.archivedAt != nil }
+        try await fetchTemplates(homeId: homeId, includeArchived: true).filter { $0.isArchivedRecord }
     }
 
     func fetchMemberHistory(homeId: UUID, from startDate: Date, through endDate: Date) async throws -> [ChoreOccurrence] {
@@ -1760,6 +1700,7 @@ final class ChoresRepository {
     // MARK: - Private
 
     private func callOccurrenceRPC(_ rpcName: String, occurrenceId: UUID) async throws {
+        guard try await fetchOccurrence(id: occurrenceId) != nil else { throw ChoreRepositoryError.classificationUnavailable }
         do {
             try await requireAuthenticatedSession()
             try await client
@@ -1824,26 +1765,12 @@ final class ChoresRepository {
     private func logChoreError(_ error: Error, operation: String, homeId: UUID? = nil, categoryId: UUID? = nil) {
         #if DEBUG
         print("========== CHORE OPERATION FAILED ==========")
-        print("operation: \(operation)")
-        if let homeId { print("home_id: \(homeId.uuidString)") }
-        if let categoryId { print("entity_id: \(categoryId.uuidString)") }
-        print(String(reflecting: error))
-        if let postgrestError = error as? PostgrestError {
-            print("PostGREST code: \(postgrestError.code ?? "")")
-            print("PostGREST message: \(postgrestError.message)")
-            print("PostGREST detail: \(postgrestError.detail ?? "")")
-            print("PostGREST hint: \(postgrestError.hint ?? "")")
-        }
-        print("============================================")
         #endif
     }
 
     private func logApprovalQueueSummary(homeId: UUID, pendingSubmissionCount: Int) {
         #if DEBUG
         print("========== CHORE APPROVAL QUEUE ==========")
-        print("home_id: \(homeId.uuidString)")
-        print("pending_submission_count: \(pendingSubmissionCount)")
-        print("==========================================")
         #endif
     }
 
@@ -1856,66 +1783,24 @@ final class ChoresRepository {
     ) {
         #if DEBUG
         print("========== CHORE APPROVAL QUEUE ==========")
-        print("home_id: \(homeId.uuidString)")
-        print("submission:")
-        print("- submission_id: \(submission.id.uuidString)")
-        print("  occurrence_id: \(submission.occurrenceId.uuidString)")
-        if let occurrence {
-            print("  occurrence_due_at: \(ChoreTimestampFormatter.string(from: occurrence.dueAt))")
-            print("  occurrence_due_local_date: \(ChoreTimestampFormatter.string(from: occurrence.dueLocalDate))")
-            print("  occurrence_status: \(occurrence.status.rawValue)")
-        } else {
-            print("  occurrence_due_at: nil")
-            print("  occurrence_due_local_date: nil")
-            print("  occurrence_status: nil")
-        }
-        print("  submission_status: \(submission.status.rawValue)")
-        print("  submitted_at: \(ChoreTimestampFormatter.string(from: submission.submittedAt))")
-        print("  included_in_queue: \(included)")
-        print("  exclusion_reason: \(exclusionReason ?? "none")")
-        print("==========================================")
         #endif
     }
 
     private func logChoreOperation(_ operation: String, entityId: UUID, updatedStatus: ChoreOccurrenceStatus? = nil) {
         #if DEBUG
         print("========== CHORE OPERATION ==========")
-        print("operation: \(operation)")
-        print("entity_id: \(entityId.uuidString)")
-        if let updatedStatus {
-            print("updated_status: \(updatedStatus.rawValue)")
-        }
-        print("=====================================")
         #endif
     }
 
     private func logClearHomeChoresRequest(homeId: UUID) {
         #if DEBUG
         print("========== CLEAR CHORES & TASKS ==========")
-        print("home_id: \(homeId.uuidString)")
-        print("==================================")
         #endif
     }
 
     private func logClearHomeChoresResult(_ result: ClearHomeChoresResult) {
         #if DEBUG
         print("========== CLEAR CHORES & TASKS COMPLETE ==========")
-        print("chore_definitions_deleted: \(result.choreDefinitionsDeleted)")
-        print("recurrence_rules_deleted: \(result.recurrenceRulesDeleted)")
-        print("occurrences_deleted: \(result.occurrencesDeleted)")
-        print("occurrence_assignees_deleted: \(result.occurrenceAssigneesDeleted)")
-        print("claims_deleted: \(result.claimsDeleted)")
-        print("submissions_deleted: \(result.submissionsDeleted)")
-        print("approvals_deleted: \(result.approvalsDeleted)")
-        print("point_transactions_deleted: \(result.pointTransactionsDeleted)")
-        print("task_definitions_deleted: \(result.taskDefinitionsDeleted)")
-        print("task_assignees_deleted: \(result.taskAssigneesDeleted)")
-        print("task_completions_deleted: \(result.taskCompletionsDeleted)")
-        print("task_point_transactions_deleted: \(result.taskPointTransactionsDeleted)")
-        print("categories_deleted: \(result.categoriesDeleted)")
-        print("rooms_deleted: \(result.roomsDeleted)")
-        print("rewards_deleted: \(result.rewardsDeleted)")
-        print("===========================================")
         #endif
     }
 
@@ -2104,13 +1989,6 @@ private struct ArchivePayload: Encodable {
     }
 }
 
-private struct LinkCalendarEventPayload: Encodable {
-    let calendarEventId: UUID
-
-    enum CodingKeys: String, CodingKey {
-        case calendarEventId = "calendar_event_id"
-    }
-}
 
 private struct RetireChoreTemplateRPCParameters: Encodable {
     let requestedTemplateId: UUID
@@ -2205,32 +2083,6 @@ private struct RefreshChoreOccurrenceAssigneesResponse: Decodable {
     }
 }
 
-private struct UpdateOccurrenceSchedulePayload: Encodable {
-    let dueAt: String
-    let endAt: String
-    let dueLocalDate: String
-    let dueTime: String?
-    let isAllDay: Bool
-    let timezone: String
-
-    init(dueAt: Date, endAt: Date, dueLocalDate: Date, dueTime: ChoreLocalTime?, isAllDay: Bool, timezone: String) {
-        self.dueAt = ChoreTimestampFormatter.string(from: dueAt)
-        self.endAt = ChoreTimestampFormatter.string(from: endAt)
-        self.dueLocalDate = ChoreDateOnlyFormatter.string(from: dueLocalDate, timezone: timezone)
-        self.dueTime = dueTime?.rawValue
-        self.isAllDay = isAllDay
-        self.timezone = timezone
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case dueAt = "due_at"
-        case endAt = "end_at"
-        case dueLocalDate = "due_local_date"
-        case dueTime = "due_time"
-        case isAllDay = "is_all_day"
-        case timezone
-    }
-}
 
 private struct ChoreTemplateRoomCleaningMetadataPayload: Encodable {
     let roomId: UUID?
@@ -2242,7 +2094,7 @@ private struct ChoreTemplateRoomCleaningMetadataPayload: Encodable {
     }
 }
 
-private struct SaveChoreTemplateRPCParameters: Encodable {
+struct SaveChoreTemplateRPCParameters: Encodable {
     let requestedHomeId: UUID
     let requestedChoreId: UUID?
     let requestedTitle: String
@@ -2277,13 +2129,13 @@ private struct SaveChoreTemplateRPCParameters: Encodable {
         requestedTitle = normalizedDraft.title
         requestedDescription = normalizedDraft.description.isEmpty ? nil : normalizedDraft.description
         requestedInstructions = normalizedDraft.instructions.isEmpty ? nil : normalizedDraft.instructions
-        requestedCategoryId = nil
+        requestedCategoryId = normalizedDraft.categoryId
         requestedRoomId = normalizedDraft.roomId
         requestedAssignmentMode = normalizedDraft.assignmentMode.rawValue
-        requestedCompletionMode = Self.requestedCompletionMode(for: normalizedDraft).rawValue
+        requestedCompletionMode = normalizedDraft.completionMode.rawValue
         requestedPointsValue = normalizedDraft.pointsValue
         requestedRequiresApproval = normalizedDraft.requiresApproval
-        requestedRequiresPhoto = false
+        requestedRequiresPhoto = normalizedDraft.requiresPhoto
         requestedFrequency = normalizedDraft.frequency.rawValue
         requestedIntervalValue = normalizedDraft.frequency == .none ? 1 : normalizedDraft.intervalValue
         requestedStartDate = ChoreDateOnlyFormatter.string(from: normalizedDraft.startDate, timezone: normalizedDraft.timezone)

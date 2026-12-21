@@ -101,9 +101,6 @@ final class ChoresAttentionStore: ObservableObject {
             } catch {
                 #if DEBUG
                 print("========== CHORES ATTENTION LOAD FAILED ==========")
-                print("home_id: \(activeHomeId.uuidString)")
-                print(String(reflecting: error))
-                print("==================================================")
                 #endif
             }
         }

@@ -1,0 +1,858 @@
+{
+  "project": "czddjigvnliclcjyxqoc",
+  "scope": "Fresh read-only function catalog only; no business RPC invocation",
+  "routines": [
+    {
+      "signature": "adjust_chore_points(uuid,uuid,integer,text,timestamp with time zone)",
+      "source_md5": "b434bcb3c740857339c7f80fea08eb9d",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "authorize_household_hub(uuid,uuid)",
+      "source_md5": "dc17791fcd0de256edcca7db8d57515e",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "bind_provisioned_household_device(uuid)",
+      "source_md5": "f4f1d2d6718d14ef7f43e6f9463546c2",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "claim_family_member_login_connection(uuid,text)",
+      "source_md5": "fc5046c23b4b1b7af14fc66aed075d7c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "claim_household_hub(text)",
+      "source_md5": "7ae0e8d8975a78a4f9ba51c5d293aca3",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "claim_open_chore(uuid)",
+      "source_md5": "5fbc9e110b54b80398b9f36d80ebea69",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "complete_daily_task(uuid,uuid,uuid,date)",
+      "source_md5": "bd908ec07f052de89262b9d7ffb22ce7",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "complete_household_hub_assignment(text,uuid,uuid)",
+      "source_md5": "53ffd4e91a547a522943cfd105a7fa83",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "consume_household_device_operation(uuid,uuid,uuid)",
+      "source_md5": "2d166513058c570232049d0dd8acfe43",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15737",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "create_family_member_login_connection(uuid,uuid,uuid,text,text)",
+      "source_md5": "d6af211193ee3ed9bb7813c1766637fa",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "family_member_is_self(uuid,uuid)",
+      "source_md5": "97852b58b2f03560d57acc909687ae71",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "finish_household_device_provisioning(uuid)",
+      "source_md5": "3afc99f15dc5316eb0208b1e4358dacb",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_chore_history(uuid,uuid,integer,integer)",
+      "source_md5": "2a8d22651d70f2f2507d2dbaa5d3590d",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_daily_task_history(uuid,uuid,integer,integer)",
+      "source_md5": "883fa9245c5ab33fb3fcc50807af3457",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_daily_tasks_with_icons(uuid,date)",
+      "source_md5": "bab88943ab6bf8e9c7e83f6fc2598feb",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16092",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_daily_tasks(uuid,date)",
+      "source_md5": "d206cfdbc88d1efbe9e78cf29c097ae9",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_family_chore_members(uuid)",
+      "source_md5": "9726ab1ceefef9038c27314418d48438",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_family_members(uuid)",
+      "source_md5": "1d959ebd9146d169d346f26961b8d29b",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_home_members(uuid)",
+      "source_md5": "b59aaf23bf08c954cb9cf9ae1bb49b55",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_household_device_signin_target(uuid,uuid)",
+      "source_md5": "f56ffa85ef9c0446b4324fbbfd617450",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_household_hub_family_members(text)",
+      "source_md5": "fb9310f77aa5c3e4cacaad8eb557c9fe",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_household_hub_inventory(uuid)",
+      "source_md5": "e6bf9960d7edfc03571ba5fd70c92927",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15687",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_household_hub_parent_approvals(text,integer,timestamp with time zone,uuid)",
+      "source_md5": "27552107a587ee48fbf2882f7cdba56e",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_household_hub_week(text,date)",
+      "source_md5": "eced5a94802f73a82fc3d5f26d712ea7",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16092",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_my_chore_point_balance(uuid)",
+      "source_md5": "2564f50d5f5b04d228760a5e4c766828",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "get_reserved_household_device(uuid)",
+      "source_md5": "5ed8531bc11221f13edf75f1cf147b60",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_chore_private.authorize_completion(uuid,uuid,boolean)",
+      "source_md5": "11a0e1ddee19127f14eb73e0b7d03634",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_chore_private.check_integrity()",
+      "source_md5": "b7ec5c37639a8cd692febf0c335082e9",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_chore_private.lock_balance(uuid,uuid)",
+      "source_md5": "735ec56e399f0e0f18d310dedfa385f8",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15565",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_chore_private.require_member(uuid,uuid)",
+      "source_md5": "813c8e6bb4545b08bbff1f3c24ec06df",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15565",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_chore_private.require_photo(boolean,text)",
+      "source_md5": "0e2b9cfa350315c72e9c503c702f3d01",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15565",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_device_provisioning_private.inherited_token_hook(jsonb)",
+      "source_md5": "0c9c3e6d17e2a8d4389b79277d172836",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_device_provisioning_private.protect_device_birth()",
+      "source_md5": "1f5c4bb21016a77c5a14e2bae95f66b8",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_device_provisioning_private.protect_device_email()",
+      "source_md5": "e5617714bbf35e4ff00e7a13611e8ca7",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15737",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_device_provisioning_private.protect_managed_identity_deletion()",
+      "source_md5": "02ea607deefbfc8791024345a0e654f4",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_device_provisioning_private.require_ready()",
+      "source_md5": "ac38930d6e6387c427e7539d7c7a602a",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_device_provisioning_private.require_request_owner(homey_device_provisioning_private.requests)",
+      "source_md5": "50c87c3c11e45ad58f2cc985f7df2854",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_family_private.actor_member(uuid)",
+      "source_md5": "4a3a7c5506cd1e8bbb6614fce5b9f098",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_family_private.actor(uuid,boolean)",
+      "source_md5": "c8f53e5a54ad5e6bb78222d8e509bcd6",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_family_private.member_guard()",
+      "source_md5": "13d3598733fcdae5de576219d33b3b64",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_family_private.member_json(uuid,uuid)",
+      "source_md5": "e4fc939ef7751842e6fb008f128a0e1c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_family_private.personal_user()",
+      "source_md5": "a685302aa75e8e562b91df8c40f7a46a",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_family_private.require_participant(uuid,uuid)",
+      "source_md5": "7c62f6fa76fa76c15f3ca8200942baa1",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_family_private.reward_recipient_guard()",
+      "source_md5": "58ea534decf3a05a0d12c89d6677ed30",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_hub_private.access_token_hook(jsonb)",
+      "source_md5": "d650cc8331b631af9a35e8a179aa77b1",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,supabase_auth_admin=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_hub_private.live_auth_session()",
+      "source_md5": "d276ac528616db15ab08928976f5bd3f",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_hub_private.protect_principal_membership()",
+      "source_md5": "0c750e5d3da1be5f086e55f5972d152a",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_hub_private.require_actor(uuid)",
+      "source_md5": "5a907a7f2af7c08e3a19783e44b98f23",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_hub_private.require_capability(text)",
+      "source_md5": "85c613e28cb631c9c9480bb79c3a97b6",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "homey_hub_private.submit_authorized_assignment(uuid,uuid,text,text)",
+      "source_md5": "6a63b7be19cf75fa61ca4855dbf55336",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "lock_household_hub(text)",
+      "source_md5": "0f21270082be6d40c8db5ed461822d1b",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "redeem_chore_reward_as_admin(uuid,uuid,uuid)",
+      "source_md5": "0a7299f3b3881f605a062f43f8335c73",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "redeem_chore_reward(uuid,uuid)",
+      "source_md5": "5fb3abe05cb102749ce74f6f5e2f33b3",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "request_household_device_provisioning(uuid,uuid,text)",
+      "source_md5": "a1506d02014e07827265701b57eca97a",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15710",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "reserve_household_device_operation(uuid,uuid,text,uuid,text)",
+      "source_md5": "252047d253fc9cdc30fad06c20a4adfe",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15737",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "review_chore_submission_as(uuid,chore_approval_decision,text,integer,uuid)",
+      "source_md5": "21caf5453599096adb18701a845285d5",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "revoke_family_member_login_connection(uuid,uuid)",
+      "source_md5": "540df250360818c8b0d2f7b4590f685c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "revoke_household_hub(uuid,uuid)",
+      "source_md5": "9b8532d2420e0f104db7def22bca57cc",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "rotate_household_hub_capability(text)",
+      "source_md5": "0c59c915268892cf543585510c23e6a9",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "15653",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "save_chore_template_with_icon(uuid,uuid,text,text,text,uuid,uuid,chore_assignment_mode,chore_completion_mode,integer,boolean,boolean,chore_frequency,integer,date,time without time zone,integer,boolean,smallint[],smallint,smallint,chore_recurrence_end_type,date,integer,text,uuid[],text)",
+      "source_md5": "98c22c15042df51d9d3c715dcfe20825",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16092",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "save_chore_template(uuid,uuid,text,text,text,uuid,uuid,chore_assignment_mode,chore_completion_mode,integer,boolean,boolean,chore_frequency,integer,date,time without time zone,integer,boolean,smallint[],smallint,smallint,chore_recurrence_end_type,date,integer,text,uuid[])",
+      "source_md5": "3bf62a1160690e0cf73f286a4300f6ea",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "save_classified_chore_template_with_icon(text,uuid,uuid,text,text,text,uuid,uuid,chore_assignment_mode,chore_completion_mode,integer,boolean,boolean,chore_frequency,integer,date,time without time zone,integer,boolean,smallint[],smallint,smallint,chore_recurrence_end_type,date,integer,text,uuid[],text)",
+      "source_md5": "20e604a2a0d2adac0941714438a6ff9a",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16092",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "save_classified_chore_template(text,uuid,uuid,text,text,text,uuid,uuid,chore_assignment_mode,chore_completion_mode,integer,boolean,boolean,chore_frequency,integer,date,time without time zone,integer,boolean,smallint[],smallint,smallint,chore_recurrence_end_type,date,integer,text,uuid[])",
+      "source_md5": "948632c99f30caac9763ccf70d88fca5",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "save_daily_task_with_icon(uuid,uuid,text,integer,uuid[],text)",
+      "source_md5": "e331605bf28bf54efea1c8a48752569c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16092",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "save_daily_task(uuid,uuid,text,integer,uuid[])",
+      "source_md5": "f19ed45f6c675977ffc89900836dba16",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "save_family_member(uuid,uuid,uuid,bigint,text,text,text,text)",
+      "source_md5": "3a29842ae2f9990bb2afab2043247d53",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "set_task_icon(uuid,uuid,text,text)",
+      "source_md5": "f76ce8528c39d89bb1a686439ccb44bf",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16092",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "skip_chore(uuid)",
+      "source_md5": "7a2b638b2056727b529922b4366a559c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "start_chore(uuid)",
+      "source_md5": "83da4d38d4ca25538db4d9611ab14c54",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "submit_chore(uuid,text,text)",
+      "source_md5": "15cdfa98ab187e6db2d5a9e4cd7edd03",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    {
+      "signature": "undo_daily_task_completion(uuid,uuid)",
+      "source_md5": "9cc5fd7bdd93db580c14a1984b00c5d1",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    }
+  ]
+}

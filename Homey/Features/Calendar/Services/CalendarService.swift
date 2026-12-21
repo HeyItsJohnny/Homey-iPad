@@ -403,7 +403,7 @@ final class CalendarService: ObservableObject {
 
         if matchingCategories.count > 1 {
             #if DEBUG
-            print("Duplicate chore system categories detected for Home \(homeId)")
+            print("[Homey] CalendarService: diagnostic context omitted.")
             #endif
         }
 
@@ -450,8 +450,6 @@ final class CalendarService: ObservableObject {
 
             #if DEBUG
             print("Ensuring default calendar system categories")
-            print("selected_home_id: \(homeId.uuidString)")
-            print("missing_system_keys: \(missingDefaults.map { $0.key.rawValue }.joined(separator: ","))")
             #endif
 
             for categoryDefault in missingDefaults {
@@ -550,14 +548,9 @@ final class CalendarService: ObservableObject {
                     )
                 )
                 .execute()
-            if let updatedCategory = try? await fetchCategory(categoryId: categoryId) {
-                #if DEBUG
-                print("Calendar category updated")
-                print("category_id: \(categoryId.uuidString)")
-                print("system_key: \(updatedCategory.systemKey ?? "nil")")
-                print("new_color_hex: \(trimmedColorHex)")
-                #endif
-            }
+            #if DEBUG
+            print("Calendar category updated")
+            #endif
         } catch let error as CalendarServiceError {
             throw error
         } catch {
@@ -813,7 +806,7 @@ final class CalendarService: ObservableObject {
 
         if categories.count > 1 {
             #if DEBUG
-            print("Duplicate meal system categories detected for Home \(homeId)")
+            print("[Homey] CalendarService: diagnostic context omitted.")
             #endif
         }
 
@@ -866,24 +859,12 @@ final class CalendarService: ObservableObject {
     private func logMealCategoryResolution(homeId: UUID, categoryId: UUID, repaired: Bool) {
         #if DEBUG
         print("Meal calendar category resolved")
-        print("selected_home_id: \(homeId.uuidString)")
-        print("resolved_meal_category_id: \(categoryId.uuidString)")
-        print("meal_category_repaired: \(repaired)")
         #endif
     }
 
     private func deduplicatedEvents(_ events: [CalendarEvent], sourceOperation: String) -> [CalendarEvent] {
         #if DEBUG
-        let duplicateGroups = Dictionary(grouping: events, by: \.occurrenceId)
-            .filter { $0.value.count > 1 }
-
-        for (occurrenceId, duplicates) in duplicateGroups {
-            for event in duplicates {
-                print(
-                    "Duplicate calendar occurrence received [\(sourceOperation)] occurrenceId=\(occurrenceId) eventId=\(event.eventId.uuidString) title=\(event.title) startsAt=\(event.occurrenceStartsAt)"
-                )
-            }
-        }
+        print("[Homey] CalendarService: diagnostic context omitted.")
         #endif
 
         var indexedEvents: [String: CalendarEvent] = [:]
@@ -971,25 +952,6 @@ final class CalendarService: ObservableObject {
     ) {
         #if DEBUG
         print("========== CALENDAR RPC FAILED ==========")
-        print("rpc: \(rpcName)")
-        if let homeId {
-            print("home_id: \(homeId.uuidString)")
-        }
-        if let eventId {
-            print("event_id: \(eventId.uuidString)")
-        }
-        if let categoryId {
-            print("category_id: \(categoryId.uuidString)")
-        }
-        print(String(reflecting: error))
-
-        if let postgrestError = error as? PostgrestError {
-            print("PostgREST code: \(postgrestError.code ?? "")")
-            print("PostgREST message: \(postgrestError.message)")
-            print("PostgREST detail: \(postgrestError.detail ?? "")")
-            print("PostgREST hint: \(postgrestError.hint ?? "")")
-        }
-        print("=========================================")
         #endif
     }
 

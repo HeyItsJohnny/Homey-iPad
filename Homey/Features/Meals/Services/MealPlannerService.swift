@@ -154,9 +154,6 @@ final class MealPlannerService: ObservableObject {
 
             #if DEBUG
             print("Meal Planner calendar event created")
-            print("selected_home_id: \(homeId.uuidString)")
-            print("calendar_event_id: \(eventId.uuidString)")
-            print("assigned_category_id: \(mealCategory.id.uuidString)")
             #endif
 
             do {
@@ -363,19 +360,6 @@ final class MealPlannerService: ObservableObject {
     private func logPlannerError(_ error: Error, operation: String, homeId: UUID? = nil, eventId: UUID? = nil, mealId: UUID? = nil) {
         #if DEBUG
         print("========== MEAL PLANNER OPERATION FAILED ==========")
-        print("operation: \(operation)")
-        if let homeId { print("home_id: \(homeId.uuidString)") }
-        if let eventId { print("calendar_event_id: \(eventId.uuidString)") }
-        if let mealId { print("meal_id: \(mealId.uuidString)") }
-        print("localizedDescription: \(error.localizedDescription)")
-        print(String(reflecting: error))
-        if let postgrestError = error as? PostgrestError {
-            print("PostgREST code: \(postgrestError.code ?? "")")
-            print("PostgREST message: \(postgrestError.message)")
-            print("PostgREST detail: \(postgrestError.detail ?? "")")
-            print("PostgREST hint: \(postgrestError.hint ?? "")")
-        }
-        print("===================================================")
         #endif
     }
 }

@@ -21,7 +21,35 @@ final class HomeAdminAccessController: ObservableObject {
     @Published private(set) var state: HomeAdminAccessState = .locked
     @Published private(set) var errorMessage: String?
 
-    private let service = HomeAdminSessionService()
+    private(set) var authorizationGeneration = UUID()
+    @Published private(set) var retryAfter: Date?
+    private let service: any HomeAdminSessionServing
+    private let lockouts: any HomeAdminLockoutStoring
+    private let now: () -> Date
+    private var requesterKey: String?
+    private var retryTask: Task<Void, Never>?
+    init(service: (any HomeAdminSessionServing)? = nil, lockouts: (any HomeAdminLockoutStoring)? = nil, now: @escaping () -> Date = { Date() }) {
+        self.service = service ?? HomeAdminSessionService(); self.lockouts = lockouts ?? HomeAdminLockoutStore(); self.now = now
+    }
+    func scopeRequester(_ key: String?) {
+        guard key != requesterKey else { return }
+        lock(); requesterKey = key; restoreLockout()
+    }
+    private var lockoutKey: String? {
+        guard let requesterKey, let scopedHomeID else { return nil }
+        return "czddjigvnliclcjyxqoc.\(scopedHomeID).\(requesterKey)"
+    }
+    private func restoreLockout() {
+        retryTask?.cancel(); retryAfter = nil
+        guard let lockoutKey, let date = lockouts.deadline(key: lockoutKey), date > now() else { return }
+        retryAfter = date
+        let delay = max(0, date.timeIntervalSince(now()))
+        retryTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) } catch { return }
+            guard !Task.isCancelled, let self, self.lockoutKey == lockoutKey else { return }
+            self.retryAfter = nil; self.errorMessage = nil
+        }
+    }
     private var scopedHomeID: UUID?
     private var expirationTask: Task<Void, Never>?
     private var unlockAttemptID: UUID?
@@ -35,7 +63,13 @@ final class HomeAdminAccessController: ObservableObject {
         let revocation = revocationRequest()
         clearLocalSession()
         scopedHomeID = homeID
+        restoreLockout()
         revokeIfNeeded(revocation)
+    }
+
+    func hasSession(_ session: HomeAdminSession, homeID: UUID, generation: UUID) -> Bool {
+        scopedHomeID == homeID && authorizationGeneration == generation &&
+            state == .unlocked(session) && session.expiresAt > now()
     }
 
     func beginPINEntry() {
@@ -44,7 +78,8 @@ final class HomeAdminAccessController: ObservableObject {
     }
 
     func unlock(homeID: UUID, pin: String) async {
-        guard state == .locked,
+        guard retryAfter.map({ $0 <= now() }) ?? true,
+              state == .locked,
               scopedHomeID == homeID,
               HomeAdminSessionService.isValidPIN(pin) else {
             return
@@ -62,7 +97,14 @@ final class HomeAdminAccessController: ObservableObject {
                 await service.lock(homeID: homeID, sessionToken: session.token)
                 return
             }
+            guard !Task.isCancelled, session.expiresAt > now() else {
+                await service.lock(homeID: homeID, sessionToken: session.token)
+                clearLocalSession(); return
+            }
             unlockAttemptID = nil
+            if let key = lockoutKey { lockouts.set(nil, key: key) }
+            retryAfter = nil
+            authorizationGeneration = UUID()
             state = .unlocked(session)
             scheduleExpiration(for: session, homeID: homeID)
         } catch {
@@ -70,6 +112,9 @@ final class HomeAdminAccessController: ObservableObject {
                   scopedHomeID == homeID else { return }
             unlockAttemptID = nil
             state = .locked
+            if case HomeAdminSessionError.locked(let until) = error, let key = lockoutKey {
+                lockouts.set(until, key: key); restoreLockout()
+            }
             errorMessage = error.localizedDescription
         }
     }
@@ -86,18 +131,13 @@ final class HomeAdminAccessController: ObservableObject {
             return
         }
 
-        let refreshedSession = HomeAdminSession(
-            token: session.token,
-            adminUserID: session.adminUserID,
-            role: session.role,
-            displayName: session.displayName,
-            expiresAt: Date().addingTimeInterval(295)
-        )
-        state = .unlocked(refreshedSession)
-        scheduleExpiration(for: refreshedSession, homeID: scopedHomeID)
+        // Review RPCs do not return a new deadline. Never manufacture server authorization lifetime.
+        guard session.expiresAt > now() else { lock(); return }
+        scheduleExpiration(for: session, homeID: scopedHomeID)
     }
 
     private func clearLocalSession() {
+        authorizationGeneration = UUID()
         expirationTask?.cancel()
         expirationTask = nil
         unlockAttemptID = nil
@@ -122,7 +162,7 @@ final class HomeAdminAccessController: ObservableObject {
 
     private func scheduleExpiration(for session: HomeAdminSession, homeID: UUID) {
         expirationTask?.cancel()
-        let delay = max(0, session.expiresAt.timeIntervalSinceNow)
+        let delay = max(0, session.expiresAt.timeIntervalSince(now()))
         expirationTask = Task { [weak self] in
             if delay > 0 {
                 try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
@@ -139,72 +179,13 @@ final class HomeAdminAccessController: ObservableObject {
     }
 }
 
-private struct HomeAdminSessionService {
-    private let client = SupabaseManager.shared.client
-
-    func unlock(homeID: UUID, pin: String) async throws -> HomeAdminSession {
-        guard Self.isValidPIN(pin) else {
-            throw HomeAdminSessionError.incorrectPIN
-        }
-
-        do {
-            let rows: [HomeAdminUnlockResponse] = try await client.rpc(
-                "unlock_home_admin",
-                params: HomeAdminUnlockParameters(homeID: homeID, pin: pin)
-            ).execute().value
-
-            guard let response = rows.first,
-                  let expiration = HomeAdminExpirationParser.date(from: response.expiresAt) else {
-                throw HomeAdminSessionError.invalidResponse
-            }
-
-            return HomeAdminSession(
-                token: response.sessionToken,
-                adminUserID: response.adminUserID,
-                role: response.adminRole,
-                displayName: response.adminDisplayName,
-                expiresAt: expiration
-            )
-        } catch let error as HomeAdminSessionError {
-            throw error
-        } catch {
-            throw mapUnlockError(error)
-        }
-    }
-
-    func lock(homeID: UUID, sessionToken: String) async {
-        do {
-            try await client.rpc(
-                "lock_home_admin_session",
-                params: HomeAdminLockParameters(homeID: homeID, sessionToken: sessionToken)
-            ).execute()
-        } catch {
-            // Local locking is authoritative for the shared device. Revocation is best effort.
-        }
-    }
-
-    static func isValidPIN(_ pin: String) -> Bool {
-        pin.count == 4 && pin.allSatisfy { "0123456789".contains($0) }
-    }
-
-    private func mapUnlockError(_ error: Error) -> HomeAdminSessionError {
-        let message = ((error as? PostgrestError)?.message ?? error.localizedDescription).lowercased()
-        if message.contains("too many") ||
-            message.contains("temporar") && message.contains("lock") ||
-            message.contains("rate limit") ||
-            message.contains("429") {
-            return .tooManyAttempts
-        }
-        if message.contains("incorrect pin") || message.contains("invalid pin") {
-            return .incorrectPIN
-        }
-        return .unlockFailed
-    }
-}
-
-private enum HomeAdminSessionError: LocalizedError {
+enum HomeAdminSessionError: LocalizedError {
     case incorrectPIN
     case tooManyAttempts
+    case locked(Date)
+    case contractUnavailable
+    case clientUpdateRequired
+    case serviceUnavailable
     case invalidResponse
     case unlockFailed
 
@@ -212,6 +193,14 @@ private enum HomeAdminSessionError: LocalizedError {
         switch self {
         case .incorrectPIN:
             return "Incorrect PIN"
+        case .locked:
+            return "Too many attempts. Try again after the displayed time."
+        case .contractUnavailable:
+            return "Parent PIN update is not available yet."
+        case .clientUpdateRequired:
+            return "Update Homey to use Parent PIN."
+        case .serviceUnavailable:
+            return "Parent PIN is temporarily unavailable. Please try again later."
         case .tooManyAttempts:
             return "Too many attempts. Try again later."
         case .invalidResponse, .unlockFailed:
@@ -220,23 +209,7 @@ private enum HomeAdminSessionError: LocalizedError {
     }
 }
 
-private struct HomeAdminUnlockResponse: Decodable {
-    let sessionToken: String
-    let adminUserID: UUID
-    let adminRole: HomeMemberRole
-    let adminDisplayName: String
-    let expiresAt: String
-
-    enum CodingKeys: String, CodingKey {
-        case sessionToken = "session_token"
-        case adminUserID = "admin_user_id"
-        case adminRole = "admin_role"
-        case adminDisplayName = "admin_display_name"
-        case expiresAt = "expires_at"
-    }
-}
-
-private struct HomeAdminUnlockParameters: Encodable {
+nonisolated struct HomeAdminUnlockParameters: Encodable {
     let homeID: UUID
     let pin: String
 
@@ -246,7 +219,7 @@ private struct HomeAdminUnlockParameters: Encodable {
     }
 }
 
-private struct HomeAdminLockParameters: Encodable {
+nonisolated struct HomeAdminLockParameters: Encodable {
     let homeID: UUID
     let sessionToken: String
 
@@ -256,28 +229,9 @@ private struct HomeAdminLockParameters: Encodable {
     }
 }
 
-private enum HomeAdminExpirationParser {
-    private static let fractionalFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private static let standardFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
-
-    static func date(from value: String) -> Date? {
-        fractionalFormatter.date(from: value) ?? standardFormatter.date(from: value)
-    }
-}
-
 struct AdminAccessView: View {
     @EnvironmentObject private var homeService: HomeService
     @ObservedObject var controller: HomeAdminAccessController
-    @State private var enteredPIN = ""
 
     var body: some View {
         Group {
@@ -293,145 +247,11 @@ struct AdminAccessView: View {
         .padding(.bottom, 38)
         .frame(maxWidth: 1180, maxHeight: .infinity)
         .frame(maxWidth: .infinity, alignment: .center)
-        .onChange(of: controller.state) { _, state in
-            if state != .locked {
-                enteredPIN = ""
-            }
-        }
-        .onDisappear {
-            enteredPIN = ""
-            controller.lock()
-        }
+        .onDisappear { controller.lock() }
     }
 
     private var lockedView: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Admin Access")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(HomeyTheme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-
-                Text("Enter an Owner or Admin PIN to continue.")
-                    .font(.title3)
-                    .foregroundStyle(HomeyTheme.textSecondary)
-            }
-            .padding(.trailing, 78)
-
-            HStack(spacing: 48) {
-                VStack(spacing: 22) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 48, weight: .semibold))
-                        .foregroundStyle(HomeyTheme.primary)
-                        .frame(width: 96, height: 96)
-                        .background(HomeyTheme.primarySoft, in: RoundedRectangle(cornerRadius: HomeyRadius.page, style: .continuous))
-
-                    HStack(spacing: 18) {
-                        ForEach(0..<4, id: \.self) { index in
-                            Circle()
-                                .fill(index < enteredPIN.count ? HomeyTheme.primary : HomeyTheme.borderSubtle)
-                                .frame(width: 18, height: 18)
-                        }
-                    }
-                    .accessibilityLabel("\(enteredPIN.count) of 4 PIN digits entered")
-
-                    if controller.isVerifying {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                                .tint(HomeyTheme.primary)
-                            Text("Verifying…")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .foregroundStyle(HomeyTheme.textSecondary)
-                    } else if let errorMessage = controller.errorMessage {
-                        Text(errorMessage)
-                            .font(.headline)
-                            .foregroundStyle(HomeyTheme.danger)
-                            .multilineTextAlignment(.center)
-                    } else {
-                        Text("Use the keypad to enter your 4-digit PIN.")
-                            .font(.subheadline)
-                            .foregroundStyle(HomeyTheme.textSecondary)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-
-                numericKeypad
-                    .frame(width: 360)
-            }
-            .padding(.horizontal, 54)
-            .padding(.vertical, 38)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .dashboardCard(cornerRadius: HomeyRadius.page)
-        }
-    }
-
-    private var numericKeypad: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 16) {
-            ForEach(1...9, id: \.self) { digit in
-                keypadButton(title: String(digit)) {
-                    enterDigit(String(digit))
-                }
-            }
-
-            Color.clear
-                .frame(height: 72)
-                .accessibilityHidden(true)
-
-            keypadButton(title: "0") {
-                enterDigit("0")
-            }
-
-            Button {
-                guard !controller.isVerifying, !enteredPIN.isEmpty else { return }
-                controller.beginPINEntry()
-                enteredPIN.removeLast()
-            } label: {
-                Image(systemName: "delete.left.fill")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(HomeyTheme.primary)
-                    .frame(maxWidth: .infinity, minHeight: 72)
-                    .background(HomeyTheme.primarySoft, in: RoundedRectangle(cornerRadius: HomeyRadius.card, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(controller.isVerifying)
-            .accessibilityLabel("Backspace")
-        }
-    }
-
-    private func keypadButton(title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 30, weight: .bold, design: .rounded))
-                .foregroundStyle(HomeyTheme.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: 72)
-                .background(HomeyTheme.surfacePrimary, in: RoundedRectangle(cornerRadius: HomeyRadius.card, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: HomeyRadius.card, style: .continuous)
-                        .stroke(HomeyTheme.borderSubtle, lineWidth: 1)
-                }
-        }
-        .buttonStyle(.plain)
-        .disabled(controller.isVerifying)
-        .accessibilityLabel(title)
-    }
-
-    private func enterDigit(_ digit: String) {
-        guard !controller.isVerifying,
-              enteredPIN.count < 4,
-              let homeID = homeService.selectedHomeID else {
-            return
-        }
-
-        controller.beginPINEntry()
-        enteredPIN.append(digit)
-
-        guard enteredPIN.count == 4 else { return }
-        let submittedPIN = enteredPIN
-        enteredPIN = ""
-        Task {
-            await controller.unlock(homeID: homeID, pin: submittedPIN)
-        }
+        HomeAdminPINEntryView(homeID: homeService.selectedHomeID, controller: controller)
     }
 
     private func unlockedView(_ session: HomeAdminSession) -> some View {

@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-13",
+  "project": "czddjigvnliclcjyxqoc",
+  "hosted_mutations": 0,
+  "live_pin_attempts": 0,
+  "test_accounts_or_business_rows_created": 0,
+  "gates_off": {
+    "iphone": 10,
+    "ipad": 14,
+    "total": 24
+  },
+  "offline_suites": {
+    "phase4d": {
+      "debug": 91,
+      "release": 91,
+      "source_boundaries": 49
+    },
+    "weekly_tasks": {
+      "debug": 65,
+      "release": 65,
+      "source_boundaries": 72
+    },
+    "hub_and_pin": {
+      "debug": 112,
+      "release": 112,
+      "source_boundaries": 52
+    },
+    "restricted_approvals": {
+      "debug": 67,
+      "release": 67,
+      "source_boundaries": 68
+    },
+    "family_qr": {
+      "debug": 112,
+      "release": 112,
+      "source_boundaries": 104
+    },
+    "apple_calendar": "passed synthetic core + source wiring",
+    "google_calendar": "passed synthetic core + source wiring"
+  },
+  "physical_device_tests": "pending; not run",
+  "simulator_runtime": "not required; not run"
+}

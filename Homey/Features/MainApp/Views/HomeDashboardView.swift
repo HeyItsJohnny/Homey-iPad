@@ -1,4 +1,5 @@
 import SwiftUI
+import Auth
 
 struct HomeDashboardView: View {
     @EnvironmentObject private var authenticationService: AuthenticationService
@@ -8,6 +9,12 @@ struct HomeDashboardView: View {
     @State private var selectedDestination: DashboardDestination = .home
     @State private var isShowingSettingsMenu = false
     @StateObject private var adminAccess = HomeAdminAccessController()
+
+    private var parentRequesterKey: String? {
+        guard let session = authenticationService.session,
+              let sid = HouseholdHubPrincipal.sessionIdentifier(in: session.accessToken) else { return nil }
+        return "\(session.user.id).\(sid)"
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -39,7 +46,10 @@ struct HomeDashboardView: View {
         }
         .onAppear {
             adminAccess.scope(to: homeService.selectedHomeID)
+            adminAccess.scopeRequester(parentRequesterKey)
         }
+        .onChange(of: parentRequesterKey) { _, key in adminAccess.scopeRequester(key) }
+        .onChange(of: authenticationService.recipeSaveGeneration) { _, _ in adminAccess.lock() }
         .onChange(of: homeService.selectedHomeID) { _, selectedHomeID in
             adminAccess.scope(to: selectedHomeID)
         }
@@ -515,7 +525,7 @@ struct HomeHeroCard: View {
         }
 
         let count = homeService.memberCountForSelectedHome() ?? selectedHome.memberCount
-        return "\(count) \(count == 1 ? "Member" : "Members")"
+        return "\(count) \(count == 1 ? "Family Member" : "Family Members")"
     }
 
     var body: some View {
@@ -914,7 +924,7 @@ struct SettingsMenuView: View {
                 action: onHomeSettings
             )
             SettingsMenuRow(
-                title: "Members",
+                title: "Family Members",
                 subtitle: "View and manage members",
                 systemImage: "person.2",
                 action: onMembers
@@ -1110,7 +1120,7 @@ enum DashboardDestination: String, CaseIterable, Identifiable {
         case .calendarCategories:
             "Calendar Categories"
         case .members:
-            "Members"
+            "Family Members"
         case .myAccount:
             "My Account"
         case .homeInvitations:

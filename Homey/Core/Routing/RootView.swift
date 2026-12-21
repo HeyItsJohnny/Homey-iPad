@@ -44,7 +44,7 @@ struct RootView: View {
             }
         }
         .onChange(of: authenticationService.authenticationState) { _, state in
-            if state == .unauthenticated || state == .emailVerificationRequired || state == .profileInitializationRequired {
+            if state == .unauthenticated || state == .emailVerificationRequired || state == .profileInitializationRequired || state == .restrictedUnavailable {
                 loadedHomeUserID = nil
                 storedSelectedHomeID = ""
                 homeService.clearAuthenticatedState()
@@ -96,8 +96,20 @@ struct RootView: View {
                 .padding(32)
                 .frame(maxWidth: 560)
             }
+        case .restrictedUnavailable:
+            restrictedUnavailableContent
         case .authenticated:
-            if deviceUnlock.isEnabled && deviceUnlock.isLocked {
+            if let principal = authenticationService.householdHubPrincipal {
+                if HouseholdHubActivation.authHookVerified && HouseholdHubActivation.enrollmentEnabled {
+                    if deviceUnlock.isEnabled && deviceUnlock.isLocked {
+                        DeviceUnlockView()
+                    } else {
+                        HouseholdHubRootView(principal: principal, accountGeneration: authenticationService.recipeSaveGeneration)
+                    }
+                } else {
+                    restrictedUnavailableContent
+                }
+            } else if deviceUnlock.isEnabled && deviceUnlock.isLocked {
                 DeviceUnlockView()
             } else if authenticationService.currentUser?.isComplete != true {
                 CompleteProfileView()
@@ -105,6 +117,23 @@ struct RootView: View {
             } else {
                 authenticatedContent
             }
+        }
+    }
+
+    private var restrictedUnavailableContent: some View {
+        ZStack {
+            AuthenticationBackground()
+            VStack(spacing: 24) {
+                Text("Family Hub Unavailable").font(.title.bold())
+                Text(authenticationService.errorMessage ?? "Family Hub is not available on this iPad yet.")
+                Button("Try Again") { Task { await authenticationService.retryAccountInitialization() } }
+                    .buttonStyle(HomeyPrimaryButtonStyle())
+                Button("Sign Out") { Task { await authenticationService.signOut(scope: .local) } }
+                    .buttonStyle(AuthenticationSecondaryButtonStyle())
+            }
+            .disabled(authenticationService.isLoading)
+            .multilineTextAlignment(.center)
+            .padding(32).frame(maxWidth: 560)
         }
     }
 

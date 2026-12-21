@@ -33,7 +33,7 @@ struct HomeTripsResetService {
                 throw CancellationError()
             }
             #if DEBUG
-            print("[Homey] clear_home_trips failed: \(String(reflecting: error))")
+            print("[Homey] HomeTripsResetService: diagnostic context omitted.")
             #endif
             throw ClearTripsError.failed
         }

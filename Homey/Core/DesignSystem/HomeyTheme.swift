@@ -62,6 +62,36 @@ enum HomeyRadius {
     static let page: CGFloat = 26
 }
 
+/// Presentation only: recurrence editors retain their own weekday values and actions.
+struct HomeyWeekdayLabel<Outline: Shape>: View {
+    let title: String
+    let isSelected: Bool
+    let outline: Outline
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.bold))
+            .fixedSize()
+            .foregroundStyle(isSelected ? HomeyTheme.textOnPrimary : HomeyTheme.textPrimary)
+            .padding(10)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(isSelected ? HomeyTheme.primaryPressed : HomeyTheme.surfaceSecondary, in: outline)
+            .overlay {
+                outline.stroke(isSelected ? HomeyTheme.textPrimary : HomeyTheme.borderSubtle,
+                               lineWidth: isSelected ? 2 : 1)
+            }
+            .overlay(alignment: .topTrailing) {
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(HomeyTheme.textOnPrimary)
+                        .background(HomeyTheme.primaryPressed, in: Circle())
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+}
+
 /// Shared primary action, including native destructive roles and disabled/pressed feedback.
 struct HomeyPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled

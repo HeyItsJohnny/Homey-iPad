@@ -29,7 +29,7 @@ struct MyChoresView: View {
     }
 
     private var homeMembers: [HomeMemberDisplay] {
-        homeService.membersForSelectedHome()
+        homeService.assignmentMembersForSelectedHome()
     }
 
     var body: some View {
@@ -188,6 +188,7 @@ struct MyChoresView: View {
                 .background(HomeyTheme.surfacePrimary, in: Capsule())
                 .overlay { Capsule().stroke(HomeyTheme.borderSubtle, lineWidth: 1) }
                 .buttonStyle(.plain)
+                .disabled(!HouseChoreCompatibility.futureScheduleEditsAvailable)
                 .accessibilityLabel("Reschedule chores")
             }
 
@@ -867,19 +868,7 @@ private struct MyChoresRescheduleSheet: View {
 
     private func logPreviewRequest(mode: ChoreRescheduleMode, startDate: Date) {
         #if DEBUG
-        let destinationStart = sourceWeek.destinationWeekStart(containing: startDate)
-        print(
-            """
-            ========== CHORE RESCHEDULE PREVIEW ==========
-            visible week: \(sourceWeek.localDateText(sourceWeek.sourceStart)) ... \(sourceWeek.localDateText(sourceWeek.sourceEnd))
-            weekStartsOn: \(sourceWeek.weekStartsOn)
-            requested_source_start: \(sourceWeek.localDateText(sourceWeek.sourceStart))
-            requested_source_end: \(sourceWeek.localDateText(sourceWeek.sourceEnd))
-            requested_new_start: \(sourceWeek.localDateText(destinationStart))
-            mode: \(mode.rawValue)
-            =============================================
-            """
-        )
+        print("[Homey] MyChoresView: diagnostic context omitted.")
         #endif
     }
 }
@@ -1093,17 +1082,31 @@ private final class MyChoresViewModel: ObservableObject {
         }
     }
 
+    private var activeAuthID: UUID?
+    private var configureID = UUID()
     func configure(homeId: UUID?, currentUserId: UUID?, currentRole: HomeMemberRole?, weekStartsOn: Int?, timezone: String?) async {
+        let request = UUID(); configureID = request
         let previousHomeId = activeHomeId
+        if activeHomeId != homeId || activeAuthID != currentUserId { occurrences = []; assigneesByOccurrenceId = [:] }
+        activeAuthID = currentUserId
         let previousCurrentUserId = activeCurrentUserId
         let previousCurrentRole = activeCurrentRole
         let previousWeekStart = calendar.firstWeekday
         let previousTimezone = self.timezone
         activeHomeId = homeId
-        activeCurrentUserId = currentUserId
+        let participantID: UUID?
+        if let homeId, let currentUserId {
+            do { participantID = try await FamilyMemberService().participantID(homeID: homeId, authUserID: currentUserId) }
+            catch {
+                guard configureID == request else { return }
+                activeCurrentUserId = nil; occurrences = []; errorMessage = "Your Family Member identity could not be verified."; return
+            }
+        } else { participantID = nil }
+        guard configureID == request else { return }
+        activeCurrentUserId = participantID
         activeCurrentRole = currentRole
         configureCalendar(weekStartsOn: weekStartsOn, timezone: timezone)
-        if previousHomeId != homeId || previousCurrentUserId != currentUserId || previousCurrentRole != currentRole || previousWeekStart != calendar.firstWeekday || previousTimezone != self.timezone {
+        if previousHomeId != homeId || previousCurrentUserId != activeCurrentUserId || previousCurrentRole != currentRole || previousWeekStart != calendar.firstWeekday || previousTimezone != self.timezone {
             selectedDate = nil
             visibleWeekAnchor = calendar.startOfDay(for: Date())
             selectedAssignee = .all
@@ -1353,6 +1356,7 @@ private struct MyChoresOccurrenceDisplay: Identifiable {
     var dueAt: Date { occurrence.dueAt }
     var isAllDay: Bool { occurrence.isAllDay }
     var titleSnapshot: String { occurrence.titleSnapshot }
+    var iconKey: String? { occurrence.iconKey }
     var pointsValue: Int { occurrence.pointsValue }
 
     var personalStatus: ChoreOccurrenceStatus {
@@ -1652,6 +1656,7 @@ private struct MyChoresOccurrenceCard: View {
     var body: some View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 3) {
+                TaskIconTile(key: displayOccurrence.iconKey, size: 60).accessibilityHidden(true)
                 Text(displayOccurrence.titleSnapshot)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(HomeyTheme.textPrimary)
@@ -1837,6 +1842,7 @@ struct ChoreMessageState: View {
 }
 
 struct ChoreOccurrenceRow: View {
+    @EnvironmentObject private var homeService: HomeService
     let occurrence: ChoreOccurrence
 
     var body: some View {
@@ -1846,6 +1852,7 @@ struct ChoreOccurrenceRow: View {
                 .frame(width: 10, height: 10)
 
             VStack(alignment: .leading, spacing: 4) {
+                TaskIconTile(key: occurrence.iconKey, size: 60).accessibilityHidden(true)
                 Text(occurrence.titleSnapshot)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HomeyTheme.textPrimary)
@@ -1871,7 +1878,7 @@ struct ChoreOccurrenceRow: View {
     }
 
     private var subtitle: String {
-        let date = occurrence.dueAt.formatted(date: .abbreviated, time: occurrence.isAllDay ? .omitted : .shortened)
+        let date = ChoreDateOnlyFormatter.display(occurrence.dueAt, timezone: homeService.selectedHome()?.timezone ?? "UTC", timeStyle: occurrence.isAllDay ? .none : .short)
         return "\(date) • \(occurrence.pointsValue) \(occurrence.pointsValue == 1 ? "point" : "points")"
     }
 

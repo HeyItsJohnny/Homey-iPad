@@ -33,7 +33,7 @@ struct MyRewardsView: View {
                 await configureViewModel()
             }
         }
-        .onChange(of: homeService.membersForSelectedHome()) { _, _ in
+        .onChange(of: homeService.assignmentMembersForSelectedHome()) { _, _ in
             Task { await configureViewModel() }
         }
         .task {
@@ -237,7 +237,7 @@ struct MyRewardsView: View {
             return
         }
 
-        await homeService.loadMembers(for: selectedHomeID, currentUser: currentUser)
+        await homeService.loadAssignmentMembers(for: selectedHomeID, currentUser: currentUser)
     }
 
     private func configureViewModel() async {
@@ -245,7 +245,7 @@ struct MyRewardsView: View {
             homeId: homeService.selectedHomeID,
             currentUserId: authenticationService.currentUser?.id,
             currentRole: currentRole,
-            members: homeService.membersForSelectedHome()
+            members: homeService.assignmentMembersForSelectedHome()
         )
     }
 }
@@ -1067,13 +1067,15 @@ private final class MyRewardsViewModel: ObservableObject {
             return
         }
 
+        let participantID = members.first(where: { $0.isCurrentUser })?.userId ?? (FamilyMembersActivation.backendInstalled ? nil : currentUserId)
+        guard let participantID else { reset(); return }
         let sortedMembers = HomeMemberDisplay.sorted(members)
         let canSelectMembers = (currentRole == .owner || currentRole == .admin) && !sortedMembers.isEmpty
         let previousHomeId = activeHomeId
         let previousSelectedMemberId = selectedMemberId
 
         activeHomeId = homeId
-        self.currentUserId = currentUserId
+        self.currentUserId = participantID
         self.currentRole = currentRole
         self.members = sortedMembers
         self.canSelectMembers = canSelectMembers
@@ -1081,7 +1083,7 @@ private final class MyRewardsViewModel: ObservableObject {
         let validSelection = selectedMemberId.flatMap { selectedId in
             sortedMembers.contains { $0.userId == selectedId } ? selectedId : nil
         }
-        let nextSelectedMemberId = canSelectMembers ? (validSelection ?? currentUserId) : currentUserId
+        let nextSelectedMemberId = canSelectMembers ? (validSelection ?? participantID) : participantID
         selectedMemberId = nextSelectedMemberId
 
         if previousHomeId != homeId || previousSelectedMemberId != nextSelectedMemberId || transactions.isEmpty {
@@ -1295,6 +1297,10 @@ private final class MyRewardsViewModel: ObservableObject {
 private extension ChorePointTransactionType {
     var rewardsDisplayName: String {
         switch self {
+        case .taskEarned:
+            return "Task Earned"
+        case .taskReversal:
+            return "Task Reversal"
         case .choreEarned:
             return "Chore Earned"
         case .adminAdjustment:

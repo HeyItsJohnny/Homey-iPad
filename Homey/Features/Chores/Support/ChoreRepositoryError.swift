@@ -2,6 +2,10 @@ import Foundation
 import PostgREST
 
 enum ChoreRepositoryError: LocalizedError, Equatable {
+    case classificationUnavailable
+    case unsupportedEditing
+    case futureEditingUnavailable
+    case calendarLinkUnavailable
     case authenticationRequired
     case ownerRequired
     case ownerOrAdminRequired
@@ -31,6 +35,14 @@ enum ChoreRepositoryError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
+        case .classificationUnavailable:
+            return "This record is not an editable House Chore. Reopen it from its own section."
+        case .unsupportedEditing:
+            return "This chore uses settings this editor cannot safely change."
+        case .futureEditingUnavailable:
+            return "Changes to existing schedules, assignments and retirement are not available yet."
+        case .calendarLinkUnavailable:
+            return "Chore calendar mirroring is unavailable. Your Calendar events are unchanged."
         case .authenticationRequired:
             return "Your session has expired. Please sign in again."
         case .ownerRequired:

@@ -1,0 +1,38 @@
+{
+  "beforeStaleArchive": "Build identity override differs from the project: CURRENT_PROJECT_VERSION",
+  "beforeFreshRelease": "Official Release validated: Homey 1.0.0 (17); V2 only; -O; Family Members and nine restricted gates ON; personal tasks/photo/recurrence OFF.",
+  "beforeFreshArchiveContext": "Official Release validated: Homey 1.0.0 (17); V2 only; -O; Family Members and nine restricted gates ON; personal tasks/photo/recurrence OFF.",
+  "afterStaleArchive": "Build identity override differs from the project: CURRENT_PROJECT_VERSION (build environment='16', Homey/Release project='17'). Reload the saved project/build settings before retrying; no value was changed.",
+  "afterFreshRelease": "Official Release validated: Homey 1.0.0 (17); V2 only; -O; Family Members and nine restricted gates ON; personal tasks/photo/recurrence OFF.",
+  "afterFreshArchiveContext": "Official Release validated: Homey 1.0.0 (17); V2 only; -O; Family Members and nine restricted gates ON; personal tasks/photo/recurrence OFF.",
+  "failingArchiveLog": "/Users/johnnylaroco/Library/Developer/Xcode/DerivedData/Homey-apzdvihsafurvvasgfrgiofobiyn/Logs/Build/31D845DB-3E1B-4EDC-87CE-65BFF0E618B4.xcactivitylog",
+  "actualArchive": {
+    "ACTION": "install",
+    "TARGET_NAME": "Homey",
+    "CONFIGURATION": "Release",
+    "CURRENT_PROJECT_VERSION": "16",
+    "MARKETING_VERSION": "1.0.0",
+    "HOMEY_LAST_UPLOADED_BUILD": "15",
+    "PROJECT_FILE_PATH": "/Users/johnnylaroco/Desktop/Homey-iPad/Homey.xcodeproj"
+  },
+  "freshBuild": "17",
+  "validation": {
+    "guardCases": 49,
+    "cleanupSourceChecks": 2956,
+    "build": "BUILD SUCCEEDED",
+    "unsigned": true,
+    "bundleID": "JohnnyLaroco.HomeyiPad",
+    "version": "1.0.0",
+    "buildNumber": "17",
+    "projectAndInputListUnchanged": true,
+    "manualArchive": "NOT PERFORMED"
+  },
+  "freshXcodeInstallSettings": {
+    "ACTION": "install",
+    "CURRENT_PROJECT_VERSION": "17",
+    "DEPLOYMENT_LOCATION": "YES",
+    "SKIP_INSTALL": "NO",
+    "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
+    "validator": "PASS"
+  }
+}

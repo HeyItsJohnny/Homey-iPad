@@ -58,7 +58,7 @@ final class CalendarLinkedEventEnrichmentService {
             }
         } catch {
             #if DEBUG
-            print("Unable to enrich meal calendar events: \(String(reflecting: error))")
+            print("[Homey] CalendarLinkedEventEnrichmentService: diagnostic context omitted.")
             #endif
             return []
         }
@@ -88,7 +88,7 @@ final class CalendarLinkedEventEnrichmentService {
             }
         } catch {
             #if DEBUG
-            print("Unable to enrich chore calendar events: \(String(reflecting: error))")
+            print("[Homey] CalendarLinkedEventEnrichmentService: diagnostic context omitted.")
             #endif
             return []
         }

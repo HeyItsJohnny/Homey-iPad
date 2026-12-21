@@ -182,29 +182,25 @@ struct CustomRecurrenceView: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(HomeyTheme.textPrimary)
 
-            HStack(spacing: 9) {
-                ForEach(CalendarWeekday.weekSelectorOrder) { weekday in
-                    Button {
-                        toggleWeekday(weekday)
-                    } label: {
-                        Text(weekday.singleLetterDisplayName)
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(selectedWeekdays.contains(weekday) ? .white : HomeyTheme.textPrimary)
-                            .frame(width: 38, height: 38)
-                            .background(
-                                selectedWeekdays.contains(weekday) ? HomeyTheme.primary : HomeyTheme.backgroundPrimary.opacity(0.72),
-                                in: Circle()
-                            )
-                            .overlay {
-                                Circle()
-                                    .stroke(HomeyTheme.borderSubtle, lineWidth: selectedWeekdays.contains(weekday) ? 0 : 1)
-                            }
+            ScrollView(.horizontal) {
+                HStack(spacing: 9) {
+                    ForEach(CalendarWeekday.weekSelectorOrder) { weekday in
+                        Button {
+                            toggleWeekday(weekday)
+                        } label: {
+                            HomeyWeekdayLabel(title: weekday.singleLetterDisplayName,
+                                              isSelected: selectedWeekdays.contains(weekday),
+                                              outline: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(weekday.displayName)
+                        .accessibilityValue(selectedWeekdays.contains(weekday) ? "Selected" : "Not selected")
+                        .accessibilityAddTraits(selectedWeekdays.contains(weekday) ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(weekday.displayName)
-                    .accessibilityValue(selectedWeekdays.contains(weekday) ? "Selected" : "Not selected")
                 }
+                .padding(.vertical, 2)
             }
+            .scrollIndicators(.hidden)
         }
     }
 

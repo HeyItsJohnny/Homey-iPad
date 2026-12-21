@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review.</string>
+	<string>Homey uses the camera to take profile photos and scan cookbook recipe pages for on-device text recognition and review. Homey also scans Family Hub setup QR codes from a parent’s iPhone.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>Homey reads the calendars you choose to show their events privately on this iPad. Homey never changes your Apple Calendar events.</string>
 	<key>CFBundleURLTypes</key>

@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-16",
+  "project": "czddjigvnliclcjyxqoc",
+  "verification": "Read-only pg_proc metadata only; no business rows or operational RPC invocation",
+  "observed_roster_routines": [
+    "get_home_members(target_home_id uuid)"
+  ],
+  "not_found": [
+    "get_family_members",
+    "get_family_chore_members",
+    "get_household_hub_family_members"
+  ],
+  "backendInstalled": false,
+  "hosted_family_support_claimed": false,
+  "approved_installer_sha256": "19e8596b3448b118438d4c919ad1d2745d83d98ab02a12954c787ad7c71af884"
+}

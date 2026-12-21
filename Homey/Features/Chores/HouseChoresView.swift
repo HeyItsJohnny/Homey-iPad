@@ -139,7 +139,7 @@ struct HouseChoresActiveView: View {
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 16)], spacing: 16) {
                     ForEach(viewModel.summaries) { summary in
-                        ChoreSummaryCard(summary: summary, members: homeService.membersForSelectedHome()) {
+                        ChoreSummaryCard(summary: summary, members: homeService.assignmentMembersForSelectedHome()) {
                             editingChore = summary.chore
                         }
                     }
@@ -189,7 +189,7 @@ struct HouseChoresActiveView: View {
         }
 
         if !homeService.hasLoadedMembersForSelectedHome() {
-            await homeService.loadMembers(for: selectedHome.id, currentUser: currentUser)
+            await homeService.loadAssignmentMembers(for: selectedHome.id, currentUser: currentUser)
         }
     }
 }
@@ -223,6 +223,7 @@ struct HouseChoresApprovalsView: View {
                     ForEach(viewModel.approvalItems) { item in
                         ChoreApprovalRow(
                             item: item,
+                            homeTimezone: homeService.selectedHome()?.timezone ?? "UTC",
                             memberName: memberName(for: item.submission.submittedBy),
                             isReviewing: viewModel.reviewingOccurrenceId == item.occurrence.id,
                             onApprove: {
@@ -264,7 +265,7 @@ struct HouseChoresApprovalsView: View {
     }
 
     private func memberName(for userId: UUID) -> String {
-        homeService.membersForSelectedHome().first { $0.userId == userId }?.displayName ?? "Submitted member"
+        homeService.assignmentMembersForSelectedHome().first { $0.userId == userId }?.displayName ?? "Submitted member"
     }
 
     private func loadMembersIfNeeded() async {
@@ -274,7 +275,7 @@ struct HouseChoresApprovalsView: View {
         }
 
         if !homeService.hasLoadedMembersForSelectedHome() {
-            await homeService.loadMembers(for: selectedHome.id, currentUser: currentUser)
+            await homeService.loadAssignmentMembers(for: selectedHome.id, currentUser: currentUser)
         }
     }
 }
@@ -581,6 +582,7 @@ private struct ChoreRoomAssignedChoreRow: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
+            TaskIconTile(key: detail.chore.iconKey, size: 60).accessibilityHidden(true)
             Text(detail.chore.title)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(HomeyTheme.textPrimary)
@@ -612,6 +614,7 @@ private struct ChoreRoomAssignedChoreRow: View {
 
 private struct ChoreApprovalRow: View {
     let item: ChoreApprovalItem
+    let homeTimezone: String
     let memberName: String
     let isReviewing: Bool
     let onApprove: () -> Void
@@ -623,8 +626,8 @@ private struct ChoreApprovalRow: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 approvalDetail("Member", memberName)
-                approvalDetail("Due", item.occurrence.dueAt.formatted(date: .abbreviated, time: item.occurrence.isAllDay ? .omitted : .shortened))
-                approvalDetail("Submitted", item.submission.submittedAt.formatted(date: .abbreviated, time: .shortened))
+                approvalDetail("Due", ChoreDateOnlyFormatter.display(item.occurrence.dueAt, timezone: homeTimezone, timeStyle: item.occurrence.isAllDay ? .none : .short))
+                approvalDetail("Submitted", ChoreDateOnlyFormatter.display(item.submission.submittedAt, timezone: homeTimezone, timeStyle: .short))
                 approvalDetail("Points", "\(item.occurrence.pointsValue) points")
 
                 if let note = item.submission.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
@@ -785,21 +788,21 @@ private struct ChoreSummaryCard: View {
             return "No upcoming date"
         }
 
-        let calendar = Calendar.current
+        let calendar = ChoreDateOnlyFormatter.calendar(timezone: summary.recurrenceRule?.timezone ?? "UTC")
         let dateText: String
         if calendar.isDateInToday(nextOccurrence.dueAt) {
             dateText = "Due today"
         } else if calendar.isDateInTomorrow(nextOccurrence.dueAt) {
             dateText = "Next: Tomorrow"
         } else {
-            dateText = "Next: \(nextOccurrence.dueAt.formatted(date: .abbreviated, time: .omitted))"
+            dateText = "Next: \(ChoreDateOnlyFormatter.display(nextOccurrence.dueAt, timezone: summary.recurrenceRule?.timezone ?? "UTC"))"
         }
 
         guard !nextOccurrence.isAllDay else {
             return dateText
         }
 
-        return "\(dateText) • \(nextOccurrence.dueAt.formatted(date: .omitted, time: .shortened))"
+        return "\(dateText) • \(ChoreDateOnlyFormatter.display(nextOccurrence.dueAt, timezone: summary.recurrenceRule?.timezone ?? "UTC", dateStyle: .none, timeStyle: .short))"
     }
 
     private var accessibilityLabel: String {
@@ -1012,7 +1015,6 @@ private final class HouseChoresApprovalsViewModel: ObservableObject {
             let loadedItems = queueItems.map { ChoreApprovalItem(occurrence: $0.occurrence, submission: $0.submission) }
 
             approvalItems = loadedItems
-            logApprovalQueueMismatchIfNeeded(homeId: homeId, listCount: loadedItems.count)
         } catch {
             approvalItems = []
             errorMessage = error.localizedDescription
@@ -1060,19 +1062,7 @@ private final class HouseChoresApprovalsViewModel: ObservableObject {
         isLoading = false
     }
 
-    private func logApprovalQueueMismatchIfNeeded(homeId: UUID, listCount: Int) {
-        #if DEBUG
-        Task {
-            guard let badgeCount = try? await repository.fetchPendingChoreApprovalCount(homeId: homeId) else { return }
-            if badgeCount != listCount {
-                print("WARNING: approval badge/list mismatch")
-                print("home_id: \(homeId.uuidString)")
-                print("pendingApprovalBadgeCount: \(badgeCount)")
-                print("pendingApprovalListCount: \(listCount)")
-            }
-        }
-        #endif
-    }
+
 }
 
 private struct ChoreApprovalItem: Identifiable, Hashable {
@@ -1148,12 +1138,12 @@ private struct ChoreRoomChoreDetail: Identifiable, Hashable {
             return nil
         }
 
-        let dateText = nextOccurrence.dueAt.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        let dateText = ChoreDateOnlyFormatter.display(nextOccurrence.dueAt, timezone: recurrenceRule?.timezone ?? "UTC", dateStyle: .full)
         guard !nextOccurrence.isAllDay else {
             return "Next due \(dateText)"
         }
 
-        return "Next due \(dateText) at \(nextOccurrence.dueAt.formatted(date: .omitted, time: .shortened))"
+        return "Next due \(dateText) at \(ChoreDateOnlyFormatter.display(nextOccurrence.dueAt, timezone: recurrenceRule?.timezone ?? "UTC", dateStyle: .none, timeStyle: .short))"
     }
 }
 

@@ -623,7 +623,7 @@ final class CalendarViewModel: ObservableObject {
             }
         } catch {
             #if DEBUG
-            print("Calendar Realtime unavailable: \(String(reflecting: error))")
+            print("[Homey] CalendarViewModel: diagnostic context omitted.")
             #endif
         }
     }
@@ -708,11 +708,6 @@ final class CalendarViewModel: ObservableObject {
     private func logCalendarRefresh(reason: String, homeId: UUID, visibleRange: (start: Date, end: Date)?) {
         #if DEBUG
         print("========== CHORE CALENDAR REFRESH ==========")
-        print("reason: \(reason)")
-        print("home_id: \(homeId.uuidString)")
-        print("visible_range_start: \(visibleRange.map { CalendarRefreshLogFormatter.string(from: $0.start) } ?? "nil")")
-        print("visible_range_end: \(visibleRange.map { CalendarRefreshLogFormatter.string(from: $0.end) } ?? "nil")")
-        print("============================================")
         #endif
     }
 

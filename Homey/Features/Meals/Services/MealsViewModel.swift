@@ -86,7 +86,7 @@ final class MealsViewModel: ObservableObject {
             let expectedHomeId = homeId ?? activeHomeId
             guard expectedHomeId == nil || expectedHomeId == refreshedMeal.homeId else {
                 #if DEBUG
-                print("Ignoring refreshed meal \(id.uuidString) for non-selected Home \(refreshedMeal.homeId.uuidString); expected \(expectedHomeId?.uuidString ?? "nil")")
+                print("[Homey] MealsViewModel: diagnostic context omitted.")
                 #endif
                 return nil
             }
@@ -94,7 +94,7 @@ final class MealsViewModel: ObservableObject {
             return refreshedMeal
         } catch {
             #if DEBUG
-            print("Unable to refresh saved meal \(id.uuidString): \(String(reflecting: error))")
+            print("[Homey] MealsViewModel: diagnostic context omitted.")
             #endif
             return nil
         }
@@ -269,7 +269,7 @@ final class MealsViewModel: ObservableObject {
             return try await mealService.fetchFavoriteMeals(homeId: homeId).filter { !$0.isArchived }
         } catch {
             #if DEBUG
-            print("Unable to load favorite meals for Home \(homeId.uuidString): \(String(reflecting: error))")
+            print("[Homey] MealsViewModel: diagnostic context omitted.")
             #endif
             return []
         }
@@ -367,7 +367,7 @@ final class MealsViewModel: ObservableObject {
             }
         } catch {
             #if DEBUG
-            print("Meals Realtime unavailable: \(String(reflecting: error))")
+            print("[Homey] MealsViewModel: diagnostic context omitted.")
             #endif
         }
     }

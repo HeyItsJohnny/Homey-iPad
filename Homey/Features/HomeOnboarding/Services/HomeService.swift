@@ -9,6 +9,9 @@ final class HomeService: ObservableObject {
     // MARK: - Published State
 
     @Published private(set) var homes: [HomeSummary] = []
+    @Published private(set) var assignmentMembers: [HomeMemberDisplay] = []
+    private var assignmentHomeID: UUID?
+    private var assignmentRequest = UUID()
     @Published private(set) var members: [HomeMemberDisplay] = []
     @Published private(set) var pendingInvitations: [HomeInvitationDisplay] = []
     @Published private(set) var myPendingInvitations: [HomeInvitationDisplay] = []
@@ -21,7 +24,7 @@ final class HomeService: ObservableObject {
     @Published private(set) var acceptingInvitationID: UUID?
     @Published private(set) var decliningInvitationID: UUID?
     @Published var selectedHomeID: UUID? {
-        didSet { if oldValue != selectedHomeID { recipeSaveGeneration = UUID() } }
+        didSet { if oldValue != selectedHomeID { recipeSaveGeneration = UUID(); assignmentMembers = []; assignmentHomeID = nil; assignmentRequest = UUID() } }
     }
     private(set) var recipeSaveGeneration = UUID()
     @Published var errorMessage: String?
@@ -78,7 +81,7 @@ final class HomeService: ObservableObject {
             errorMessage = "Unable to load your Homes."
 
             #if DEBUG
-            print("Failed to load Homes: \(error)")
+            print("[Homey] HomeService: diagnostic context omitted.")
             #endif
         }
 
@@ -110,8 +113,6 @@ final class HomeService: ObservableObject {
             try await requireVerifiedAccount(expectedID: userID)
             #if DEBUG
             print("Creating Home...")
-            print("home_name: \(trimmedName)")
-            print("home_timezone: \(trimmedTimezone)")
             #endif
 
             let createdHomeID: UUID = try await client
@@ -136,7 +137,7 @@ final class HomeService: ObservableObject {
             errorMessage = "Unable to create Home."
 
             #if DEBUG
-            print("Failed to create Home: \(error)")
+            print("[Homey] HomeService: diagnostic context omitted.")
             #endif
 
             isLoading = false
@@ -192,7 +193,7 @@ final class HomeService: ObservableObject {
             errorMessage = homeErrorMessage(for: error)
 
             #if DEBUG
-            print("Failed to update Home settings: \(error)")
+            print("[Homey] HomeService: diagnostic context omitted.")
             #endif
 
             isLoading = false
@@ -223,6 +224,36 @@ final class HomeService: ObservableObject {
         }
 
         return members
+    }
+
+    /// Chores/Rewards beneficiaries only. Calendar/Trips and Home authority keep the Auth-only roster.
+    func assignmentMembersForSelectedHome() -> [HomeMemberDisplay] {
+        guard FamilyMembersActivation.backendInstalled else { return membersForSelectedHome() }
+        return assignmentHomeID == selectedHomeID ? assignmentMembers : []
+    }
+    func loadAssignmentMembers(for homeID: UUID, currentUser: UserProfile, forceRefresh: Bool = false) async {
+        await loadMembers(for: homeID, currentUser: currentUser, forceRefresh: forceRefresh)
+        guard FamilyMembersActivation.backendInstalled else { return }
+        let request = UUID(); assignmentRequest = request
+        let generation = recipeSaveGeneration, account = accountRevision
+        do {
+            try await requireVerifiedAccount(expectedID: currentUser.id)
+            let responses: [HomeMemberListResponse] = try await client.rpc("get_family_chore_members", params: GetHomeMembersParameters(targetHomeId: homeID)).execute().value
+            try await requireVerifiedAccount(expectedID: currentUser.id)
+            guard request == assignmentRequest, generation == recipeSaveGeneration, account == accountRevision, selectedHomeID == homeID else { return }
+            guard responses.count <= 100, Set(responses.map(\.userID)).count == responses.count, responses.allSatisfy({ $0.homeID == homeID }) else { throw FamilyMemberError.invalidResponse }
+            assignmentMembers = responses.map { response in
+                HomeMemberDisplay(id: response.membershipID, homeId: response.homeID, userId: response.userID, role: response.role,
+                    joinedAt: response.joinedAt, displayOrder: response.displayOrder, firstName: response.firstName,
+                    lastName: response.lastName, profileDisplayName: response.displayName, email: response.email,
+                    avatarURL: response.avatarURL, isCurrentUser: response.authUserID == currentUser.id)
+            }
+            assignmentHomeID = homeID
+        } catch {
+            guard request == assignmentRequest, generation == recipeSaveGeneration, account == accountRevision else { return }
+            assignmentMembers = []; assignmentHomeID = nil
+            membersErrorMessage = "Family Members could not be loaded. Please refresh and try again."
+        }
     }
 
     func currentMembershipForSelectedHome() -> HomeMemberDisplay? {
@@ -274,11 +305,6 @@ final class HomeService: ObservableObject {
             #if DEBUG
             if permissions == .restrictive {
                 print("Warning: matching Home membership resolved restrictive meal permissions")
-                print("authenticated_user_id: \(currentUserID.uuidString)")
-                print("selected_home_id: \(selectedHomeID.uuidString)")
-                print("current_membership_user_id: \(currentMembership.userId.uuidString)")
-                print("current_membership_home_id: \(currentMembership.homeId.uuidString)")
-                print("decoded_role: \(currentMembership.role.rawValue)")
             }
             #endif
             return .resolved(permissions)
@@ -339,14 +365,12 @@ final class HomeService: ObservableObject {
 
         if loadedMembersHomeID != homeID {
             members = []
+        assignmentMembers = []; assignmentHomeID = nil; assignmentRequest = UUID()
             loadedMembersHomeID = nil
         }
 
         #if DEBUG
         print("Resolving Home permissions")
-        print("authenticated_user_id: \(currentUser.id.uuidString)")
-        print("selected_home_id: \(selectedHomeID?.uuidString ?? "nil")")
-        print("requested_members_home_id: \(homeID.uuidString)")
         #endif
 
         do {
@@ -355,8 +379,6 @@ final class HomeService: ObservableObject {
             guard loadingMembersHomeID == homeID, selectedHomeID == homeID else {
                 #if DEBUG
                 print("Ignoring stale Home members response")
-                print("loaded_members_home_id: \(homeID.uuidString)")
-                print("current_selected_home_id: \(selectedHomeID?.uuidString ?? "nil")")
                 #endif
                 return
             }
@@ -365,16 +387,7 @@ final class HomeService: ObservableObject {
             loadedMembersHomeID = homeID
 
             #if DEBUG
-            let currentMember = currentMembershipForSelectedHome()
-            let resolvedRole = currentMember?.role ?? selectedHome()?.role
-            let resolvedPermissions = HomePermissions(role: resolvedRole)
-            print("loaded_members_home_id: \(homeID.uuidString)")
-            print("current_membership_user_id: \(currentMember?.userId.uuidString ?? "nil")")
-            print("current_membership_home_id: \(currentMember?.homeId.uuidString ?? "nil")")
-            print("decoded_role: \(resolvedRole?.rawValue ?? "nil")")
             print("permission_loading_state: resolved")
-            print("meals_can_create: \(resolvedPermissions.meals.canCreate)")
-            print("meals_can_edit: \(resolvedPermissions.meals.canEdit)")
             #endif
         } catch {
             guard loadingMembersHomeID == homeID, selectedHomeID == homeID else {
@@ -385,14 +398,6 @@ final class HomeService: ObservableObject {
 
             #if DEBUG
             print("Failed to load Home members via RPC get_home_members")
-            print("target_home_id: \(homeID.uuidString)")
-            print(String(reflecting: error))
-            if let postgrestError = error as? PostgrestError {
-                print("PostgREST code: \(postgrestError.code ?? "")")
-                print("PostgREST message: \(postgrestError.message)")
-                print("PostgREST detail: \(postgrestError.detail ?? "")")
-                print("PostgREST hint: \(postgrestError.hint ?? "")")
-            }
             #endif
         }
 
@@ -413,7 +418,8 @@ final class HomeService: ObservableObject {
         membershipIDs: [UUID],
         currentUser: UserProfile
     ) async -> Bool {
-        let currentMembers = membersForSelectedHome()
+        let currentMembers = FamilyMembersActivation.backendInstalled ? assignmentMembersForSelectedHome() : membersForSelectedHome()
+        let generation = recipeSaveGeneration, account = accountRevision
         let uniqueMembershipIDs = Set(membershipIDs)
         guard selectedHomeID == homeID,
               !membershipIDs.isEmpty,
@@ -422,13 +428,6 @@ final class HomeService: ObservableObject {
               uniqueMembershipIDs == Set(currentMembers.map(\.membershipId)) else {
             #if DEBUG
             print("[Homey] MEMBER REORDER VALIDATION ERROR")
-            print("requested_home_id: \(homeID.uuidString)")
-            print("selected_home_id: \(selectedHomeID?.uuidString ?? "nil")")
-            print("ordered_member_count: \(membershipIDs.count)")
-            print("loaded_member_count: \(currentMembers.count)")
-            print("unique_membership_id_count: \(uniqueMembershipIDs.count)")
-            print("ordered membership ids: \(membershipIDs.map(\.uuidString))")
-            print("loaded membership ids: \(currentMembers.map { $0.membershipId.uuidString })")
             #endif
             return false
         }
@@ -437,15 +436,6 @@ final class HomeService: ObservableObject {
 
         #if DEBUG
         print("[Homey] MEMBER REORDER REQUEST")
-        print("home_id: \(homeID.uuidString)")
-        print("members:")
-        for (index, member) in currentMembers.enumerated() {
-            print("\(index):")
-            print("name: \(member.displayName)")
-            print("membership_id: \(member.membershipId.uuidString)")
-            print("user_id: \(member.userId.uuidString)")
-        }
-        print("ordered membership ids: \(membershipIDs.map(\.uuidString))")
         #endif
 
         do {
@@ -464,28 +454,26 @@ final class HomeService: ObservableObject {
             membersErrorMessage = "Unable to save the member order."
             #if DEBUG
             print("[Homey] MEMBER REORDER ERROR")
-            if let postgrestError = error as? PostgrestError {
-                print("code: \(postgrestError.code ?? "nil")")
-                print("detail: \(postgrestError.detail ?? "nil")")
-                print("hint: \(postgrestError.hint ?? "nil")")
-                print("message: \(postgrestError.message)")
-            }
-            print("raw error: \(String(reflecting: error))")
             #endif
             return false
         }
 
-        guard selectedHomeID == homeID else { return false }
+        guard selectedHomeID == homeID, generation == recipeSaveGeneration, account == accountRevision else { return false }
 
         let membersByID = Dictionary(uniqueKeysWithValues: currentMembers.map { ($0.membershipId, $0) })
-        members = membershipIDs.compactMap { membersByID[$0] }
-        loadedMembersHomeID = homeID
+        if FamilyMembersActivation.backendInstalled {
+            assignmentMembers = membershipIDs.compactMap { membersByID[$0] }
+            assignmentHomeID = homeID
+        } else {
+            members = membershipIDs.compactMap { membersByID[$0] }
+            loadedMembersHomeID = homeID
+        }
 
         // Persistence is complete once the RPC succeeds. A verification read
         // should refine local data, but a transient read failure must not make
         // the UI claim that the committed reorder was rolled back.
         if let reorderedMembers = try? await fetchMembers(for: homeID, currentUser: currentUser),
-           selectedHomeID == homeID {
+           selectedHomeID == homeID, generation == recipeSaveGeneration, account == accountRevision {
             members = reorderedMembers
             loadedMembersHomeID = homeID
         }
@@ -790,6 +778,7 @@ final class HomeService: ObservableObject {
         joinErrorMessage = nil
         homes = []
         members = []
+        assignmentMembers = []; assignmentHomeID = nil; assignmentRequest = UUID()
         pendingInvitations = []
         myPendingInvitations = []
         isLoading = false
@@ -964,6 +953,7 @@ final class HomeService: ObservableObject {
 
         selectedHomeID = id
         members = []
+        assignmentMembers = []; assignmentHomeID = nil; assignmentRequest = UUID()
         loadedMembersHomeID = nil
         loadingMembersHomeID = nil
         isLoadingMembers = false
@@ -1062,6 +1052,7 @@ private struct HomeMemberResponse: Decodable {
 }
 
 private struct HomeMemberListResponse: Decodable {
+    let authUserID: UUID?
     let membershipID: UUID
     let homeID: UUID
     let userID: UUID
@@ -1075,6 +1066,7 @@ private struct HomeMemberListResponse: Decodable {
     let avatarURL: URL?
 
     enum CodingKeys: String, CodingKey {
+        case authUserID = "auth_user_id"
         case membershipID = "membership_id"
         case homeID = "home_id"
         case userID = "user_id"

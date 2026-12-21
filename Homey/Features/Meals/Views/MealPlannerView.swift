@@ -790,9 +790,6 @@ private struct AutoPlanSheet: View {
         .onAppear {
             #if DEBUG
             print("AUTO PLAN PREVIEW APPEARED")
-            print("preview_suggestion_count: \(draft.creatableSlots.count)")
-            print("preview_existing_count: \(draft.slots.filter(\.isFilled).count)")
-            print("preview_unfilled_count: \(draft.slots.filter { $0.suggestion?.status == .noSuggestion }.count)")
             #endif
         }
     }
@@ -1220,17 +1217,7 @@ private struct UpcomingMealsPreviewFilledRow: View {
                     }
                     thumbnail(for: primaryMeal)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(primaryMeal.meal.name)
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(HomeyTheme.textPrimary)
-                            .lineLimit(2)
-                            .truncationMode(.tail)
-                        Text(Self.timeFormatter.string(from: primaryMeal.startsAt))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(HomeyTheme.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    mealSummary(for: primaryMeal)
 
                     if plannedMeals.count > 1 {
                         Text("+\(plannedMeals.count - 1) more")
@@ -1267,6 +1254,20 @@ private struct UpcomingMealsPreviewFilledRow: View {
             .accessibilityAction(named: "Open or Reschedule") { onMove(primaryMeal) }
             .accessibilityAction(named: "Delete Planned Meal") { onRemove(primaryMeal) }
         }
+    }
+
+    private func mealSummary(for plannedMeal: PlannedMeal) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(plannedMeal.meal.name)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(HomeyTheme.textPrimary)
+                .lineLimit(2)
+                .truncationMode(.tail)
+            Text(Self.timeFormatter.string(from: plannedMeal.startsAt))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(HomeyTheme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var mealTypeLabel: some View {

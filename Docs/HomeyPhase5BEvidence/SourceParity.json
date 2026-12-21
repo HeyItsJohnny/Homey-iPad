@@ -1,0 +1,107 @@
+[
+  {
+    "schema": "homey_hub_private",
+    "name": "live_auth_session",
+    "source_md5": "c67fb58761a0e433c4401fba64fe9ec1",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "homey_hub_private",
+    "name": "require_actor",
+    "source_md5": "a7445170f3ec9ad70f14ab7adcf80f81",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "homey_hub_private",
+    "name": "require_capability",
+    "source_md5": "55c927ce7f7c71347cc8c2bb04d95f91",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "claim_household_hub",
+    "source_md5": "136d4c1d76164f3ba7d01ca2a26b519d",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "complete_household_hub_assignment",
+    "source_md5": "cf8e820901bc62eed1ca032dcb49e625",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "get_household_hub_parent_approvals",
+    "source_md5": "2c2484df0c279691f65e59062e14e535",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/parent-approvals/01_install.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/parent-approvals/reader.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "get_household_hub_week",
+    "source_md5": "7a244c292a92617d7a5218f7e7cbcbd5",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "lock_household_hub",
+    "source_md5": "f280f040cc6c2c08a4f1aed49f297fdb",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "review_chore_submission_with_admin_session",
+    "source_md5": "f97e48dc6c86e51e9be06eea4ff94101",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-hardening/baseline/functions.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "rotate_household_hub_capability",
+    "source_md5": "2e56e3042a24ab5469ad3f728dac982d",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql",
+      "supabase/review/weekly-tasks-shared-hub/helpers.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "unlock_home_admin_v2",
+    "source_md5": "57ddab65c89b5f3b26e643006b1ae5de",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql"
+    ]
+  },
+  {
+    "schema": "public",
+    "name": "validate_home_admin_session",
+    "source_md5": "ea47a153688dad9c4a689a63d09228ce",
+    "exact_reviewed_source_matches": [
+      "supabase/review/weekly-tasks-shared-hub/01_shared_hub_security.review.sql"
+    ]
+  }
+]

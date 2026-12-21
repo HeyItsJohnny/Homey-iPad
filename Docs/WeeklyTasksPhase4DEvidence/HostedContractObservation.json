@@ -1,0 +1,28 @@
+{
+  "inspection": "read-only catalog queries; no business functions",
+  "date": "2026-12-13",
+  "project_id": "czddjigvnliclcjyxqoc",
+  "ledger_values": [
+    "chore_earned",
+    "admin_adjustment",
+    "reward_redemption",
+    "reward_refund",
+    "task_earned",
+    "task_reversal"
+  ],
+  "classification": {
+    "column": "public.chore_templates.item_type",
+    "not_null": true,
+    "default": "'chore'::text"
+  },
+  "occurrence_calendar_event_id_present": false,
+  "occurrence_template_fk": "FOREIGN KEY (template_id) REFERENCES chore_templates(id) ON DELETE CASCADE",
+  "legacy_pin": {
+    "signature": "unlock_home_admin(uuid,text)",
+    "definition_md5": "46abdb034cf8478b45ded1dfce5d2339",
+    "owner": "postgres",
+    "security_definer": true
+  },
+  "v2_pin_installed": false,
+  "retained_review_definition_md5": "b70204bdc27920b986111f4f118c8a97"
+}

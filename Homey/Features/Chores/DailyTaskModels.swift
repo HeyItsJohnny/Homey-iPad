@@ -1,6 +1,7 @@
 import Foundation
 
 struct DailyTaskRow: Decodable, Hashable {
+    var iconKey: String? = nil
     let taskID: UUID
     let name: String
     let points: Int
@@ -10,6 +11,7 @@ struct DailyTaskRow: Decodable, Hashable {
     let isCompleted: Bool
 
     enum CodingKeys: String, CodingKey {
+        case iconKey = "icon_key"
         case taskID = "task_id"
         case name = "task_name"
         case points
@@ -21,6 +23,7 @@ struct DailyTaskRow: Decodable, Hashable {
 }
 
 struct MemberDailyTask: Identifiable, Hashable {
+    var iconKey: String? = nil
     let taskID: UUID
     let userID: UUID
     let name: String
@@ -32,6 +35,7 @@ struct MemberDailyTask: Identifiable, Hashable {
     var id: String { "\(taskID.uuidString):\(userID.uuidString)" }
 
     init(row: DailyTaskRow) {
+        iconKey = row.iconKey
         taskID = row.taskID
         userID = row.userID
         name = row.name

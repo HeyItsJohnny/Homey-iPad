@@ -87,9 +87,6 @@ private struct AdminChoreApprovalService: AdminChoreApprovalServing {
     ) async throws -> UUID {
         #if DEBUG
         print("[Homey] ADMIN APPROVAL REQUEST")
-        print("submission_id: \(submissionID.uuidString)")
-        print("decision: \(decision.rawValue)")
-        print("home_id: \(homeID.uuidString)")
         #endif
 
         do {
@@ -107,7 +104,6 @@ private struct AdminChoreApprovalService: AdminChoreApprovalServing {
 
             #if DEBUG
             print("[Homey] ADMIN APPROVAL RPC SUCCESS")
-            print("approval_id: \(approvalID.uuidString)")
             #endif
             return approvalID
         } catch is CancellationError {
@@ -117,9 +113,7 @@ private struct AdminChoreApprovalService: AdminChoreApprovalServing {
             throw error
         } catch {
             logMutationError(error)
-            let message = ((error as? PostgrestError)?.message ?? error.localizedDescription).lowercased()
-            if message.contains("admin session") &&
-                (message.contains("invalid") || message.contains("expired")) {
+            if HomeAdminAuthorizationFailure.requiresRelock(error) {
                 throw AdminApprovalServiceError.sessionExpired
             }
             throw AdminApprovalServiceError.reviewFailed
@@ -135,18 +129,6 @@ private struct AdminChoreApprovalService: AdminChoreApprovalServing {
     private func logMutationError(_ error: Error) {
         #if DEBUG
         print("[Homey] ADMIN APPROVAL ERROR")
-        print("type: \(String(reflecting: type(of: error)))")
-        if let postgrestError = error as? PostgrestError {
-            print("code: \(postgrestError.code ?? "")")
-            print("message: \(postgrestError.message)")
-            print("detail: \(postgrestError.detail ?? "")")
-            print("hint: \(postgrestError.hint ?? "")")
-        } else {
-            print("code:")
-            print("message: \(error.localizedDescription)")
-            print("detail: \(String(reflecting: error))")
-            print("hint:")
-        }
         #endif
     }
 }
@@ -345,18 +327,6 @@ private final class AdminApprovalsViewModel: ObservableObject {
             }
             #if DEBUG
             print("[Homey] ADMIN APPROVAL REFRESH ERROR")
-            print("type: \(String(reflecting: type(of: error)))")
-            if let postgrestError = error as? PostgrestError {
-                print("code: \(postgrestError.code ?? "")")
-                print("message: \(postgrestError.message)")
-                print("detail: \(postgrestError.detail ?? "")")
-                print("hint: \(postgrestError.hint ?? "")")
-            } else {
-                print("code:")
-                print("message: \(error.localizedDescription)")
-                print("detail: \(String(reflecting: error))")
-                print("hint:")
-            }
             #endif
         }
     }

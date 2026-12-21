@@ -43,8 +43,7 @@ enum AdminTripReviewError: LocalizedError {
     }
 
     static func isSessionExpiry(_ error: Error) -> Bool {
-        let message = ((error as? PostgrestError)?.message ?? error.localizedDescription).lowercased()
-        return message.contains("admin session") && (message.contains("invalid") || message.contains("expired"))
+        HomeAdminAuthorizationFailure.requiresRelock(error)
     }
 
     static func isCancellation(_ error: Error) -> Bool {
@@ -88,13 +87,7 @@ struct AdminTripReviewService: AdminTripReviewServing {
         } catch {
             if AdminTripReviewError.isCancellation(error) { throw CancellationError() }
             #if DEBUG
-            // Never print the PIN session token or request payload.
-            if let error = error as? PostgrestError {
-                let details = [error.code, error.message, error.detail, error.hint].compactMap { $0 }.joined(separator: " | ")
-                print("[Homey] ADMIN TRIP REVIEW ERROR: \(details.replacingOccurrences(of: sessionToken, with: "[redacted]"))")
-            } else {
-                print("[Homey] ADMIN TRIP REVIEW ERROR: \(String(reflecting: type(of: error)))")
-            }
+            print("[Homey] AdminTripReviews: diagnostic context omitted.")
             #endif
             if AdminTripReviewError.isSessionExpiry(error) { throw AdminTripReviewError.sessionExpired }
             throw AdminTripReviewError.reviewFailed

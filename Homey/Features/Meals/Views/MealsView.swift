@@ -127,18 +127,6 @@ struct MealsView: View {
 
                         #if DEBUG
                         print("URL import completed")
-                        if let globalRecipeId = response.globalRecipeId {
-                            print("parsed_global_recipe_id: \(globalRecipeId.uuidString)")
-                        } else {
-                            print("parsed_global_recipe_id: nil")
-                        }
-                        if let savedGlobalRecipeId {
-                            print("saved_global_recipe_id: \(savedGlobalRecipeId.uuidString)")
-                        } else {
-                            print("saved_global_recipe_id: nil")
-                        }
-                        print("saved_id: \(savedID.uuidString)")
-                        print("explore_refresh_requested: true")
                         #endif
                         if let globalRecipeId = savedGlobalRecipeId {
                             globalExploreViewModel.refreshAfterGlobalRecipeImport(

@@ -7,10 +7,15 @@ import AuthenticationServices
 import UIKit
 
 @MainActor
-final class AuthenticationService: ObservableObject {
+final class AuthenticationService: ObservableObject, FamilyHubQRAuthenticating {
     // MARK: - Published State
 
     @Published private(set) var session: Session?
+    private(set) var householdHubExpectedHomeID: UUID?
+    private var householdHubExpectedSessionID: UUID?
+    private var isFamilyHubQRSigningIn = false
+    private let familyHubQROneUseLedger = FamilyHubQROneUseLedger()
+    @Published private(set) var householdHubPrincipal: HouseholdHubPrincipal?
     @Published private(set) var currentUser: UserProfile?
     @Published private(set) var authenticationState: AuthenticationState = .loading
     @Published private(set) var isLoading = false
@@ -27,11 +32,11 @@ final class AuthenticationService: ObservableObject {
     private let passkeyRemoval = AccountPasskeyRemoval()
 
     var hasRegisteredAccountPasskey: Bool {
-        authenticationState == .authenticated && !accountPasskeys.isEmpty
+        authenticationState == .authenticated && householdHubPrincipal == nil && !accountPasskeys.isEmpty
     }
 
     var canSetUpAccountPasskey: Bool {
-        authenticationState == .authenticated && hasLoadedPasskeys && accountPasskeys.isEmpty
+        authenticationState == .authenticated && householdHubPrincipal == nil && hasLoadedPasskeys && accountPasskeys.isEmpty
             && !isLoading && !isPasskeyOperationInProgress && !isRefreshingPasskeys
     }
     var accountPasskeyAction: AccountPasskeyAction {
@@ -39,7 +44,7 @@ final class AuthenticationService: ObservableObject {
     }
 
     var canManageAccountPasskeys: Bool {
-        authenticationState == .authenticated && !isLoading && !isPasskeyOperationInProgress
+        authenticationState == .authenticated && householdHubPrincipal == nil && !isLoading && !isPasskeyOperationInProgress
             && !isRefreshingPasskeys
     }
 
@@ -77,6 +82,7 @@ final class AuthenticationService: ObservableObject {
     func restoreSession() async {
         guard !isPasskeyOperationInProgress, !handlingVerification, !isLoading,
               authenticationState != .authenticated else { return }
+        let wasRestricted = householdHubPrincipal != nil || authenticationState == .restrictedUnavailable
         authRevision &+= 1
         let revision = authRevision
         isLoading = true
@@ -91,7 +97,45 @@ final class AuthenticationService: ObservableObject {
             await applySession(restoredSession, revision: revision)
         } catch {
             guard revision == authRevision else { return }
-            clearSession(state: verification.pending == nil ? .unauthenticated : .emailVerificationRequired)
+            clearSession(state: wasRestricted ? .restrictedUnavailable : (verification.pending == nil ? .unauthenticated : .emailVerificationRequired))
+        }
+    }
+
+    /// Exclusive OTP setup operation; SDK signedIn events cannot enter ordinary bootstrap.
+    func redeemFamilyHubQR(_ credential: FamilyHubQRCredential) async throws -> HouseholdHubPrincipal {
+        guard FamilyHubQRActivation.liveEnabled else { credential.clear(); throw FamilyHubQRError.unavailable }
+        guard session == nil, currentUser == nil, client.auth.currentSession == nil,
+              !isLoading, !handlingVerification, !isPasskeyOperationInProgress, !verification.isBusy else {
+            credential.clear(); throw FamilyHubQRError.personalSession
+        }
+        try Task.checkCancellation()
+        authRevision &+= 1
+        let revision = authRevision
+        handlingVerification = true; isFamilyHubQRSigningIn = true; isLoading = true
+        defer {
+            credential.clear(); handlingVerification = false; isFamilyHubQRSigningIn = false
+            if revision == authRevision { finishAuthenticationOperation() }
+        }
+        do {
+            let principal = try await SupabaseFamilyHubQRAuth(ledger: familyHubQROneUseLedger).redeem(credential)
+            try Task.checkCancellation()
+            guard revision == authRevision, let candidate = client.auth.currentSession,
+                  candidate.user.id == principal.userID,
+                  HouseholdHubPrincipal.sessionIdentifier(in: candidate.accessToken) == principal.sessionID else { throw FamilyHubQRError.identity }
+            householdHubExpectedHomeID = credential.homeID
+            householdHubExpectedSessionID = principal.sessionID
+            await applySession(candidate, revision: revision)
+            guard revision == authRevision, authenticationState == .authenticated,
+                  householdHubPrincipal?.sameSession(as: principal) == true else { throw FamilyHubQRError.identity }
+            return principal
+        } catch {
+            // This operation exclusively acquired an initially absent SDK session. Clear a
+            // mismatched/late result before releasing Auth-event suppression; no personal fallback.
+            if revision == authRevision {
+                try? await client.auth.signOut(scope: .local)
+                clearSession(state: .unauthenticated)
+            }
+            throw (error as? FamilyHubQRError ?? .identity)
         }
     }
 
@@ -135,7 +179,16 @@ final class AuthenticationService: ObservableObject {
             let verifiedUser = try await client.auth.user(jwt: restored.accessToken)
             guard authenticationState == .authenticated, session?.user.id == expectedID,
                   restored.user.id == expectedID, verifiedUser.id == expectedID else { return false }
+            guard let active = client.auth.currentSession, !active.isExpired else { return false }
+            let restricted = try HomeyAuthBootstrap.restrictedPrincipal(candidateToken: restored.accessToken,
+                activeToken: active.accessToken, userID: expectedID, verifiedUserID: verifiedUser.id,
+                activeUserID: active.user.id, verifiedRole: verifiedUser.role, project: "czddjigvnliclcjyxqoc", now: Date())
+            if let restricted {
+                guard householdHubPrincipal?.sameSession(as: restricted) == true,
+                      HouseholdHubActivation.authHookVerified, HouseholdHubActivation.enrollmentEnabled else { return false }
+            } else if householdHubPrincipal != nil { return false }
             guard isVerified(user: verifiedUser), !restored.isExpired else {
+                if restricted != nil { clearSession(state: .restrictedUnavailable); return false }
                 clearSession(state: .emailVerificationRequired)
                 verification.begin(email: verifiedUser.email ?? "")
                 return false
@@ -181,8 +234,13 @@ final class AuthenticationService: ObservableObject {
         } catch {
             guard revision == authRevision else { return }
             logCompleteError(error, context: "REFRESH SESSION FAILED")
-            errorMessage = authErrorMessage(for: error)
-            authenticationState = .profileInitializationRequired
+            if householdHubPrincipal != nil || authenticationState == .restrictedUnavailable {
+                clearSession(state: .restrictedUnavailable)
+                errorMessage = "Family Hub could not verify this session. Try again or sign out."
+            } else {
+                errorMessage = authErrorMessage(for: error)
+                authenticationState = .profileInitializationRequired
+            }
         }
 
         if revision == authRevision { finishAuthenticationOperation() }
@@ -530,8 +588,6 @@ final class AuthenticationService: ObservableObject {
         do {
             #if DEBUG
             print("Uploading avatar")
-            print("bucket: avatars")
-            print("objectPath: \(avatarPath)")
             #endif
 
             try await client.storage
@@ -611,8 +667,6 @@ final class AuthenticationService: ObservableObject {
         do {
             #if DEBUG
             print("Removing avatar")
-            print("bucket: avatars")
-            print("objectPath: \(avatarPath)")
             #endif
 
             _ = try? await client.storage
@@ -644,13 +698,13 @@ final class AuthenticationService: ObservableObject {
     }
 
     var isAutomaticPasskeySetupEligible: Bool {
-        guard authenticationState == .authenticated, let session, !session.user.isAnonymous else { return false }
+        guard authenticationState == .authenticated, householdHubPrincipal == nil, let session, !session.user.isAnonymous else { return false }
         return hasLoadedPasskeys && !hasRegisteredAccountPasskey
             && !UserDefaults.standard.bool(forKey: passkeyOfferKey(for: session.user.id))
     }
 
     private func offerPasskeySetupIfNeeded() {
-        guard authenticationState == .authenticated, let session, !session.user.isAnonymous else { return }
+        guard authenticationState == .authenticated, householdHubPrincipal == nil, let session, !session.user.isAnonymous else { return }
         shouldOfferPasskeySetup = !UserDefaults.standard.bool(forKey: passkeyOfferKey(for: session.user.id))
     }
 
@@ -737,7 +791,7 @@ final class AuthenticationService: ObservableObject {
             passkeyMessage = "Return to this Homey window and try again."
             return
         }
-        guard authenticationState == .authenticated, let expectedID = session?.user.id,
+        guard authenticationState == .authenticated, householdHubPrincipal == nil, let expectedID = session?.user.id,
               !isRefreshingPasskeys,
               beginPasskeyOperation(anchor: presentationAnchor, requiresAnchor: true) else { return }
         defer { endPasskeyOperation() }
@@ -770,7 +824,7 @@ final class AuthenticationService: ObservableObject {
     }
 
     func loadAccountPasskeys() async {
-        guard authenticationState == .authenticated, let expectedID = session?.user.id,
+        guard authenticationState == .authenticated, householdHubPrincipal == nil, let expectedID = session?.user.id,
               !Task.isCancelled else { return }
         guard !isPasskeyOperationInProgress, !isRefreshingPasskeys else {
             pendingPasskeyStatusRefresh = true
@@ -889,15 +943,49 @@ final class AuthenticationService: ObservableObject {
 
     private func applySession(_ candidate: Session, revision: UInt64) async {
         guard revision == authRevision else { return }
-        let alreadyReady = authenticationState == .authenticated && session?.user.id == candidate.user.id
-        if !alreadyReady {
+        let kind = try? HomeyAuthBootstrap.kind(in: candidate.accessToken)
+        let alreadyReady = authenticationState == .authenticated && session?.user.id == candidate.user.id &&
+            HouseholdHubPrincipal.sessionIdentifier(in: session?.accessToken ?? "") == HouseholdHubPrincipal.sessionIdentifier(in: candidate.accessToken)
+        if !alreadyReady || kind != .personal {
             recipeSaveGeneration = UUID()
-            authenticationState = .loading
+            if !isFamilyHubQRSigningIn { authenticationState = .loading }
         }
+        // Unknown/malformed/restricted contexts must fail closed, never into personal profile recovery.
+        var restrictedFailure = kind != .personal || householdHubPrincipal != nil || isFamilyHubQRSigningIn
+        if restrictedFailure { currentUser = nil; clearPasskeyPresentationState() }
         do {
             let user = try await client.auth.user(jwt: candidate.accessToken)
-            guard revision == authRevision, client.auth.currentSession?.user.id == candidate.user.id,
-                  user.id == candidate.user.id else { return }
+            guard revision == authRevision else { return }
+            guard let active = client.auth.currentSession else { throw HouseholdHubError.stale }
+            restrictedFailure = restrictedFailure || user.role == HouseholdHubPrincipal.role ||
+                (try? HomeyAuthBootstrap.kind(in: active.accessToken)) != .personal
+            guard active.user.id == candidate.user.id, user.id == candidate.user.id,
+                  (!isFamilyHubQRSigningIn || !Task.isCancelled) else { throw HouseholdHubError.stale }
+            let restricted = try HomeyAuthBootstrap.restrictedPrincipal(candidateToken: candidate.accessToken,
+                activeToken: active.accessToken, userID: candidate.user.id, verifiedUserID: user.id,
+                activeUserID: active.user.id, verifiedRole: user.role, project: "czddjigvnliclcjyxqoc", now: Date())
+            guard !active.isExpired else { throw HouseholdHubError.expired }
+            if let restricted {
+                guard EmailVerification.permitsHomeAccess(sessionID: candidate.user.id, userID: user.id,
+                    email: user.email, emailConfirmed: user.emailConfirmedAt != nil,
+                    anonymous: user.isAnonymous, expired: candidate.isExpired) else { throw HouseholdHubError.restrictedSessionRequired }
+                if householdHubExpectedSessionID != restricted.sessionID {
+                    householdHubExpectedHomeID = nil; householdHubExpectedSessionID = nil
+                }
+                session = candidate
+                householdHubPrincipal = restricted
+                currentUser = nil
+                deviceUnlock.bindAccount(user.id)
+                verification.clear()
+                if HouseholdHubActivation.authHookVerified && HouseholdHubActivation.enrollmentEnabled {
+                    authenticationState = .authenticated
+                } else {
+                    authenticationState = .restrictedUnavailable
+                    errorMessage = "Family Hub setup is not available on this iPad yet."
+                }
+                return
+            }
+            guard householdHubPrincipal == nil, !isFamilyHubQRSigningIn else { throw HouseholdHubError.restrictedSessionRequired }
             guard EmailVerification.permitsHomeAccess(sessionID: candidate.user.id, userID: user.id,
                 email: user.email, emailConfirmed: user.emailConfirmedAt != nil,
                 anonymous: user.isAnonymous, expired: candidate.isExpired) else {
@@ -911,7 +999,14 @@ final class AuthenticationService: ObservableObject {
             session = candidate
             // Profile failures are recoverable, but never expose Home onboarding.
             let profile = try await initializeProfile(user: user, revision: revision)
-            guard revision == authRevision, client.auth.currentSession?.user.id == user.id else { return }
+            guard revision == authRevision else { return }
+            guard let current = client.auth.currentSession else { throw HouseholdHubError.stale }
+            restrictedFailure = restrictedFailure || (try? HomeyAuthBootstrap.kind(in: current.accessToken)) != .personal
+            guard current.user.id == user.id,
+                  try HomeyAuthBootstrap.kind(in: current.accessToken) == .personal,
+                  try HomeyAuthBootstrap.restrictedPrincipal(candidateToken: candidate.accessToken,
+                    activeToken: current.accessToken, userID: candidate.user.id, verifiedUserID: user.id,
+                    activeUserID: current.user.id, verifiedRole: user.role, project: "czddjigvnliclcjyxqoc", now: Date()) == nil else { throw HouseholdHubError.stale }
             deviceUnlock.bindAccount(user.id)
             currentUser = profile.withAvatarURL(profile.avatarURL.map(cacheBustedURL))
             verification.clear()
@@ -922,6 +1017,11 @@ final class AuthenticationService: ObservableObject {
         } catch {
             guard revision == authRevision else { return }
             currentUser = nil
+            if restrictedFailure {
+                clearSession(state: isFamilyHubQRSigningIn ? .unauthenticated : .restrictedUnavailable)
+                errorMessage = "Family Hub could not verify this session. Try again or sign out."
+                return
+            }
             authenticationState = .profileInitializationRequired
             errorMessage = "We couldn't finish loading your account. Check your connection and try again, or return to Log In."
         }
@@ -1022,6 +1122,8 @@ final class AuthenticationService: ObservableObject {
         }
         clearPasskeyPresentationState()
         session = nil
+        householdHubPrincipal = nil
+        householdHubExpectedHomeID = nil; householdHubExpectedSessionID = nil
         currentUser = nil
         authenticationState = state
     }
@@ -1141,7 +1243,7 @@ final class AuthenticationService: ObservableObject {
 
     private func logCompleteError(_ error: Error, context: String) {
         #if DEBUG
-        print("Authentication operation failed: \(context)")
+        print("[Homey] AuthenticationService: diagnostic context omitted.")
         #endif
     }
 

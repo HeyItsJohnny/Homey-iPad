@@ -1,0 +1,119 @@
+{
+  "hosted_business_mutations": false,
+  "application_runtime": false,
+  "core": [
+    {
+      "command": "python3 Tests/run-family-member-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-family-member-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-auth-bootstrap-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-auth-bootstrap-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-parent-pin-successor-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-parent-pin-successor-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-restricted-household-hub-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-restricted-household-hub-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-family-hub-qr-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-family-hub-qr-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-restricted-parent-approval-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-restricted-parent-approval-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-weekly-tasks-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-weekly-tasks-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-phase4d-compatibility-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-phase4d-compatibility-checks.py.log"
+    }
+  ],
+  "compatibility": [
+    {
+      "command": "zsh Tests/run-apple-sign-in-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-apple-sign-in-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-google-sign-in-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-google-sign-in-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-email-verification-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-email-verification-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-password-recovery-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-password-recovery-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-account-passkey-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-account-passkey-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-device-unlock-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-device-unlock-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-household-invitation-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-household-invitation-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-apple-calendar-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-apple-calendar-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-google-calendar-oauth-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-google-calendar-oauth-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-trips-hub-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-trips-hub-checks.sh.log"
+    },
+    {
+      "command": "python3 Tests/run-recipe-v2-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-recipe-v2-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-community-visibility-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-community-visibility-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-cookbook-ingredient-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-phase5i-run-cookbook-ingredient-checks.py.log"
+    }
+  ],
+  "release_guard_cases": 41,
+  "cleanup_checks": 2901,
+  "release_build": "PASS",
+  "release_log": "/private/tmp/homey-ipad-phase5i-release.log",
+  "live_catalog_records_matched": 66,
+  "family_members_backend_installed": true
+}

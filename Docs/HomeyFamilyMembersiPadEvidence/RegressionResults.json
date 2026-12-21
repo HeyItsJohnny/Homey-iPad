@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-16",
+  "hosted_mutations": false,
+  "application_runtime": false,
+  "core": [
+    {
+      "command": "python3 Tests/run-auth-bootstrap-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-auth-bootstrap-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-parent-pin-successor-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-parent-pin-successor-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-restricted-household-hub-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-hub-verified.log"
+    },
+    {
+      "command": "python3 Tests/run-family-hub-qr-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-family-hub-qr-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-restricted-parent-approval-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-restricted-parent-approval-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-weekly-tasks-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-weekly-final.log"
+    },
+    {
+      "command": "python3 Tests/run-phase4d-compatibility-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-phase4d-compatibility-checks.py.log"
+    }
+  ],
+  "compatibility": [
+    {
+      "command": "zsh Tests/run-apple-sign-in-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-apple-sign-in-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-google-sign-in-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-google-sign-in-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-email-verification-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-email-verification-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-password-recovery-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-password-recovery-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-account-passkey-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-account-passkey-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-device-unlock-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-device-unlock-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-household-invitation-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-household-invitation-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-apple-calendar-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-apple-calendar-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-google-calendar-oauth-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-google-calendar-oauth-checks.sh.log"
+    },
+    {
+      "command": "zsh Tests/run-trips-hub-checks.sh",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-trips-hub-checks.sh.log"
+    },
+    {
+      "command": "python3 Tests/run-recipe-v2-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-recipe-final.log"
+    },
+    {
+      "command": "python3 Tests/run-community-visibility-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-run-community-visibility-checks.py.log"
+    },
+    {
+      "command": "python3 Tests/run-cookbook-ingredient-checks.py",
+      "exit": 0,
+      "log": "/private/tmp/homey-ipad-family-cookbook-final.log"
+    }
+  ],
+  "family_members": {
+    "assertions_per_mode": 33,
+    "debug_and_optimized_release": true,
+    "actual_off_pre_sdk_denial": true,
+    "log": "/private/tmp/homey-ipad-family-members-final.log"
+  },
+  "release_guard_cases": 41,
+  "cleanup_checks": 2901
+}

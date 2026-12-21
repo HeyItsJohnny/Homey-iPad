@@ -24,7 +24,7 @@ final class RecipeImportService: RecipeImportServicing {
             throw error
         } catch {
             #if DEBUG
-            print("Recipe import failed: \(String(reflecting: error))")
+            print("[Homey] RecipeImportService: diagnostic context omitted.")
             #endif
             throw RecipeImportServiceError.importFailed
         }
@@ -33,16 +33,14 @@ final class RecipeImportService: RecipeImportServicing {
     private func decodeFunctionError(_ error: FunctionsError) -> Error? {
         guard case .httpError(let statusCode, let data) = error else {
             #if DEBUG
-            print("Recipe import function error: \(error.localizedDescription)")
+            print("[Homey] RecipeImportService: diagnostic context omitted.")
             #endif
             return RecipeImportServiceError.importFailed
         }
 
         let rawBody = String(data: data, encoding: .utf8) ?? "<non-UTF8 response body>"
         #if DEBUG
-        print("Recipe import HTTP error status: \(statusCode)")
         print("Recipe import HTTP error content-type: unavailable from Supabase FunctionsError")
-        print("Recipe import raw error body: \(rawBody)")
         #endif
 
         return FlexibleRecipeImportErrorDecoder.decode(data: data, statusCode: statusCode, rawBody: rawBody)

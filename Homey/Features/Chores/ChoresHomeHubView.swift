@@ -1,6 +1,26 @@
 import Combine
 import SwiftUI
 
+/// Container-based sizing, independent of the number of family members.
+nonisolated struct ChoresMemberCardLayout {
+    static let spacing: CGFloat = 16
+    let visibleCount: Int
+    let cardWidth: CGFloat
+
+    init(availableWidth: CGFloat, minimumCardWidth: CGFloat = 252) {
+        let width = max(0, availableWidth)
+        visibleCount = width >= minimumCardWidth * 3 + Self.spacing * 2 ? 3
+            : width >= minimumCardWidth * 2 + Self.spacing ? 2 : 1
+        cardWidth = max(0, (width - Self.spacing * CGFloat(visibleCount - 1)) / CGFloat(visibleCount))
+    }
+
+    static func retainedMemberID(_ current: UUID?, previous: [UUID], updated: [UUID]) -> UUID? {
+        guard let current, !updated.contains(current) else { return current }
+        guard !updated.isEmpty else { return nil }
+        return updated[min(previous.firstIndex(of: current) ?? 0, updated.count - 1)]
+    }
+}
+
 private struct MemberChoreRow: Identifiable, Hashable {
     let occurrence: ChoreOccurrence
     let assignee: ChoreOccurrenceAssignee?
@@ -27,6 +47,8 @@ private final class ChoresHomeHubViewModel: ObservableObject {
     private let dailyTaskService = DailyTaskService()
     private let choresRepository = ChoresRepository()
     private var activeHomeID: UUID?
+    private var configureID = UUID()
+    private var currentParticipantID: UUID?
     private var currentUserID: UUID?
     private var activeRole: HomeMemberRole?
     private var timezone = TimeZone.autoupdatingCurrent
@@ -50,6 +72,13 @@ private final class ChoresHomeHubViewModel: ObservableObject {
             return
         }
 
+        if activeHomeID != homeID || self.currentUserID != currentUserID { reset() }
+        let request = UUID(); configureID = request
+        let participantID: UUID
+        do { participantID = try await FamilyMemberService().participantID(homeID: homeID, authUserID: currentUserID) }
+        catch { if configureID == request { reset() }; return }
+        guard configureID == request else { return }
+        currentParticipantID = participantID
         let nextTimezone = TimeZone(identifier: timezoneIdentifier) ?? .autoupdatingCurrent
         let homeChanged = activeHomeID != homeID
         if homeChanged {
@@ -156,7 +185,7 @@ private final class ChoresHomeHubViewModel: ObservableObject {
     }
 
     func canToggle(_ task: MemberDailyTask) -> Bool {
-        let hasPermission = activeRole == .owner || activeRole == .admin || task.userID == currentUserID
+        let hasPermission = activeRole == .owner || activeRole == .admin || task.userID == currentParticipantID
         guard hasPermission else { return false }
 
         switch selectedDateRelation {
@@ -174,7 +203,8 @@ private final class ChoresHomeHubViewModel: ObservableObject {
     }
 
     func canInteract(with chore: MemberChoreRow) -> Bool {
-        let hasPermission = activeRole == .owner || activeRole == .admin || chore.userID == currentUserID
+        guard !chore.occurrence.requiresPhoto else { return false }
+        let hasPermission = activeRole == .owner || activeRole == .admin || chore.userID == currentParticipantID
         guard hasPermission else { return false }
 
         switch chore.status {
@@ -207,10 +237,6 @@ private final class ChoresHomeHubViewModel: ObservableObject {
                 guard let completionID else {
                     #if DEBUG
                     print("[Homey] TASK UNCHECK ERROR")
-                    print("code: missing_completion_id")
-                    print("message: Checked Daily Task did not include its daily_task_completions.id")
-                    print("detail: task_id=\(task.taskID.uuidString) user_id=\(task.userID.uuidString) selected_date=\(requestedDate)")
-                    print("hint: Verify get_daily_tasks returns completion_id for completed assignments")
                     #endif
                     throw DailyTaskError.updateFailed
                 }
@@ -245,19 +271,7 @@ private final class ChoresHomeHubViewModel: ObservableObject {
 
         if chore.status == .awaitingApproval {
             #if DEBUG
-            let pendingSubmission = try? await choresRepository.fetchPendingSubmission(
-                occurrenceId: chore.occurrence.id
-            )
             print("[Homey] CHORE UNCHECK REQUEST")
-            print("home_id: \(homeID.uuidString)")
-            print("occurrence_id: \(chore.occurrence.id.uuidString)")
-            print("status: \(chore.status.rawValue)")
-            print("submission_id: \(pendingSubmission?.id.uuidString ?? "nil")")
-            print("[Homey] CHORE UNCHECK ERROR")
-            print("code: missing_unsubmit_rpc")
-            print("message: No safe Chore unsubmit/reopen RPC is available")
-            print("detail: awaiting_approval cannot be reversed from the Home Hub without an atomic backend operation")
-            print("hint: Add an authenticated Chore-specific undo/unsubmit RPC")
             #endif
             actionErrorMessage = "Pending chores can’t be unchecked from the Home Hub yet."
             return
@@ -391,9 +405,10 @@ private final class ChoresHomeHubViewModel: ObservableObject {
     }
 
     private func reset() {
+        configureID = UUID()
         activeLoadID = UUID()
         activeHomeID = nil
-        currentUserID = nil
+        currentUserID = nil; currentParticipantID = nil
         activeRole = nil
         timezone = .autoupdatingCurrent
         requestedDate = ""
@@ -418,11 +433,15 @@ struct ChoresHomeHubView: View {
     @EnvironmentObject private var authenticationService: AuthenticationService
     @EnvironmentObject private var homeService: HomeService
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var dailyEditor: DailyIconEditorSelection?
     @StateObject private var viewModel = ChoresHomeHubViewModel()
     @State private var orderedMembers: [HomeMemberDisplay] = []
     @State private var isPersistingMemberOrder = false
     @State private var reorderErrorMessage: String?
     @State private var refreshErrorMessage: String?
+    @State private var visibleMemberID: UUID?
+
 
     private var homeID: UUID? { homeService.selectedHomeID }
     private var timezoneIdentifier: String { homeService.selectedHome()?.timezone ?? TimeZone.autoupdatingCurrent.identifier }
@@ -435,6 +454,10 @@ struct ChoresHomeHubView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             header
+            if canReorderMembers, let homeID {
+                Button("Add Daily Task", systemImage: "plus") { dailyEditor = .init(homeID: homeID, original: nil, iconKey: nil) }
+                    .buttonStyle(.bordered)
+            }
 
             GeometryReader { proxy in
                 ScrollView(.vertical) {
@@ -452,7 +475,13 @@ struct ChoresHomeHubView: View {
         .padding(.bottom, 38)
         .frame(maxWidth: 1180, maxHeight: .infinity, alignment: .topLeading)
         .frame(maxWidth: .infinity, alignment: .center)
+        .sheet(item: $dailyEditor) { selection in
+            DailyTaskEditorView(homeID: selection.homeID, original: selection.original, originalIcon: selection.iconKey)
+        }
         .task(id: loadKey) {
+            if let home = homeID, let user = authenticationService.currentUser {
+                await homeService.loadAssignmentMembers(for: home, currentUser: user)
+            }
             await viewModel.configure(
                 homeID: homeID,
                 currentUserID: currentUserID,
@@ -471,18 +500,23 @@ struct ChoresHomeHubView: View {
         }
         .onAppear(perform: synchronizeMemberOrder)
         .onChange(of: homeID) { _, _ in
+            visibleMemberID = nil
             orderedMembers = []
             reorderErrorMessage = nil
             refreshErrorMessage = nil
             synchronizeMemberOrder()
         }
-        .onChange(of: homeService.members) { _, _ in
+        .onChange(of: homeService.assignmentMembersForSelectedHome()) { _, _ in
             guard !isPersistingMemberOrder else { return }
             synchronizeMemberOrder()
+        }
+        .onChange(of: members.map(\.id)) { previous, updated in
+            visibleMemberID = ChoresMemberCardLayout.retainedMemberID(visibleMemberID, previous: previous, updated: updated)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await viewModel.refresh() } }
         }
+
     }
 
     private var loadKey: String {
@@ -510,6 +544,7 @@ struct ChoresHomeHubView: View {
             Spacer()
 
             HStack(spacing: 10) {
+
                 todayButton
                 dateNavigator
             }
@@ -613,17 +648,23 @@ struct ChoresHomeHubView: View {
             } else if members.isEmpty {
                 emptyHousehold
             } else {
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 16) {
-                        ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
-                            reorderableMemberColumn(member, index: index)
+                GeometryReader { proxy in
+                    let layout = ChoresMemberCardLayout(availableWidth: proxy.size.width,
+                                                        minimumCardWidth: typeSize.isAccessibilitySize ? 320 : 252)
+                    ScrollView(.horizontal) {
+                        LazyHStack(alignment: .top, spacing: ChoresMemberCardLayout.spacing) {
+                            ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                                reorderableMemberColumn(member, index: index)
+                                    .frame(width: layout.cardWidth, height: max(0, proxy.size.height - 4))
+                            }
                         }
+                        .scrollTargetLayout()
+                        .padding(.bottom, 4)
                     }
-                    .scrollTargetLayout()
-                    .padding(.bottom, 4)
+                    .scrollIndicators(.visible)
+                    .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne, anchor: .leading))
+                    .scrollPosition(id: $visibleMemberID, anchor: .leading)
                 }
-                .scrollIndicators(.visible)
-                .scrollTargetBehavior(.viewAligned)
             }
         }
         .padding(20)
@@ -659,7 +700,6 @@ struct ChoresHomeHubView: View {
     @ViewBuilder
     private func reorderableMemberColumn(_ member: HomeMemberDisplay, index: Int) -> some View {
         let column = memberColumn(member, color: memberColor(index))
-            .frame(width: 252)
 
         if canReorderMembers {
             column.dropDestination(for: String.self) { items, _ in
@@ -764,7 +804,7 @@ struct ChoresHomeHubView: View {
                 Text(member.displayName)
                     .font(.title3.weight(.bold))
                     .foregroundStyle(HomeyTheme.textPrimary)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 if canReorderMembers {
                     Image(systemName: "line.3.horizontal")
@@ -832,14 +872,17 @@ struct ChoresHomeHubView: View {
                 }
                 .frame(width: 20, height: 20)
 
-                Text(task.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(task.isCompleted ? HomeyTheme.textSecondary : HomeyTheme.textPrimary)
-                    .strikethrough(task.isCompleted, color: HomeyTheme.textSecondary)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                if task.points > 0 { pointsPill(task.points) }
+                TaskIconTile(key: task.iconKey, size: 60).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(task.name)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(task.isCompleted ? HomeyTheme.textSecondary : HomeyTheme.textPrimary)
+                        .strikethrough(task.isCompleted, color: HomeyTheme.textSecondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if task.points > 0 { pointsPill(task.points) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(11)
             .background(task.isCompleted ? HomeyTheme.success.opacity(0.08) : .white.opacity(0.42), in: RoundedRectangle(cornerRadius: HomeyRadius.button, style: .continuous))
@@ -847,6 +890,14 @@ struct ChoresHomeHubView: View {
         .buttonStyle(.plain)
         .disabled(!viewModel.canToggle(task) || viewModel.isProcessing(task))
         .accessibilityLabel("\(task.name), \(task.isCompleted ? "completed" : "not completed")")
+        .contextMenu {
+            if canReorderMembers, let homeID {
+                Button("Edit Daily Task", systemImage: "pencil") {
+                    let assigned = Array(Set(viewModel.allTasks.filter { $0.taskID == task.taskID }.map(\.userID))).sorted { $0.uuidString < $1.uuidString }
+                    dailyEditor = .init(homeID: homeID, original: .init(homeID: homeID, taskID: task.taskID, name: task.name, points: task.points, assigneeIDs: assigned), iconKey: task.iconKey)
+                }
+            }
+        }
     }
 
     private func choreRow(_ chore: MemberChoreRow) -> some View {
@@ -874,14 +925,18 @@ struct ChoresHomeHubView: View {
 
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .top, spacing: 7) {
-                    Text(chore.occurrence.titleSnapshot)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(HomeyTheme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if chore.occurrence.pointsValueSnapshot > 0 {
-                        pointsPill(chore.occurrence.pointsValueSnapshot)
+                    TaskIconTile(key: chore.occurrence.iconKey, size: 60).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(chore.occurrence.titleSnapshot)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HomeyTheme.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if chore.occurrence.pointsValueSnapshot > 0 {
+                            pointsPill(chore.occurrence.pointsValueSnapshot)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -1026,9 +1081,9 @@ struct ChoresHomeHubView: View {
 
         let refreshDate = DailyTaskLocalDate.string(for: viewModel.selectedDate, timezone: timezone)
 
-        async let memberRefresh: Void = homeService.refreshMembers(
+        async let memberRefresh: Void = homeService.loadAssignmentMembers(
             for: refreshHomeID,
-            currentUser: currentUser
+            currentUser: currentUser, forceRefresh: true
         )
         async let householdWorkRefresh: Void = viewModel.refresh()
         _ = await (memberRefresh, householdWorkRefresh)
@@ -1050,7 +1105,7 @@ struct ChoresHomeHubView: View {
             orderedMembers = []
             return
         }
-        orderedMembers = homeService.membersForSelectedHome()
+        orderedMembers = homeService.assignmentMembersForSelectedHome()
     }
 
     private func reorderMember(_ draggedMembershipID: UUID, relativeTo targetMembershipID: UUID) {
@@ -1097,7 +1152,7 @@ struct ChoresHomeHubView: View {
             )
 
             if succeeded, homeService.selectedHomeID == homeID {
-                orderedMembers = homeService.membersForSelectedHome()
+                orderedMembers = homeService.assignmentMembersForSelectedHome()
             } else if self.homeID == homeID {
                 orderedMembers = previousOrder
                 reorderErrorMessage = "The member order couldn't be saved. The previous order was restored."
@@ -1119,4 +1174,11 @@ struct ChoresHomeHubView: View {
         ]
         return colors[index % colors.count]
     }
+}
+
+private struct DailyIconEditorSelection: Identifiable {
+    let id = UUID()
+    let homeID: UUID
+    let original: DailyTaskSaveParameters?
+    let iconKey: String?
 }

@@ -1,0 +1,211 @@
+{
+  "project": "czddjigvnliclcjyxqoc",
+  "date": "2026-12-14",
+  "scope": "pg_proc metadata only; no business records or application RPC invocation",
+  "routines": [
+    {
+      "schema": "homey_hub_private",
+      "name": "access_token_hook",
+      "arguments": "event jsonb",
+      "result": "jsonb",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,supabase_auth_admin=X/postgres}",
+      "source_md5": "c76f85ee03f826be653d12323f131361"
+    },
+    {
+      "schema": "homey_hub_private",
+      "name": "live_auth_session",
+      "arguments": "",
+      "result": "uuid",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "c67fb58761a0e433c4401fba64fe9ec1"
+    },
+    {
+      "schema": "homey_hub_private",
+      "name": "require_actor",
+      "arguments": "home uuid",
+      "result": "uuid",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "a7445170f3ec9ad70f14ab7adcf80f81"
+    },
+    {
+      "schema": "homey_hub_private",
+      "name": "require_capability",
+      "arguments": "token text",
+      "result": "uuid",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "55c927ce7f7c71347cc8c2bb04d95f91"
+    },
+    {
+      "schema": "public",
+      "name": "authorize_household_hub",
+      "arguments": "requested_home_id uuid, requested_device_user_id uuid",
+      "result": "TABLE(authorization_code text, expires_at timestamp with time zone)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "a4c99fa85ecd85f5734ac17f4e3b79ee"
+    },
+    {
+      "schema": "public",
+      "name": "claim_household_hub",
+      "arguments": "requested_authorization_code text",
+      "result": "TABLE(capability_token text, expires_at timestamp with time zone, home_id uuid)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "136d4c1d76164f3ba7d01ca2a26b519d"
+    },
+    {
+      "schema": "public",
+      "name": "complete_household_hub_assignment",
+      "arguments": "requested_capability text, requested_occurrence_id uuid, requested_assignee_user_id uuid",
+      "result": "TABLE(contract_version integer, occurrence_id uuid, assignee_user_id uuid, assignment_status text, approval_required boolean)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "cf8e820901bc62eed1ca032dcb49e625"
+    },
+    {
+      "schema": "public",
+      "name": "get_household_device_signin_target",
+      "arguments": "requested_home_id uuid, requested_device_user_id uuid",
+      "result": "TABLE(device_user_id uuid)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "7f2300a6ed49b434afae0a33ec8f7331"
+    },
+    {
+      "schema": "public",
+      "name": "get_household_hub_parent_approvals",
+      "arguments": "requested_session_token text, requested_page_size integer, requested_after_submitted_at timestamp with time zone, requested_after_submission_id uuid",
+      "result": "jsonb",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "2c2484df0c279691f65e59062e14e535"
+    },
+    {
+      "schema": "public",
+      "name": "get_household_hub_week",
+      "arguments": "requested_capability text, requested_week_start date",
+      "result": "jsonb",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "7a244c292a92617d7a5218f7e7cbcbd5"
+    },
+    {
+      "schema": "public",
+      "name": "lock_home_admin_session",
+      "arguments": "requested_home_id uuid, requested_session_token text",
+      "result": "void",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "f5819e9546b5498ea1d8fb17a0459c90"
+    },
+    {
+      "schema": "public",
+      "name": "lock_household_hub",
+      "arguments": "requested_capability text",
+      "result": "void",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "f280f040cc6c2c08a4f1aed49f297fdb"
+    },
+    {
+      "schema": "public",
+      "name": "request_household_device_provisioning",
+      "arguments": "requested_home_id uuid, requested_request_id uuid, requested_display_name text",
+      "result": "TABLE(request_id uuid, state text)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "fc696f64b59ff2066ff8d172a012dcee"
+    },
+    {
+      "schema": "public",
+      "name": "review_chore_submission_with_admin_session",
+      "arguments": "requested_home_id uuid, requested_session_token text, requested_submission_id uuid, requested_decision chore_approval_decision, requested_admin_note text, requested_points_awarded integer",
+      "result": "uuid",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "f97e48dc6c86e51e9be06eea4ff94101"
+    },
+    {
+      "schema": "public",
+      "name": "rotate_household_hub_capability",
+      "arguments": "requested_capability text",
+      "result": "TABLE(capability_token text, expires_at timestamp with time zone)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "2e56e3042a24ab5469ad3f728dac982d"
+    },
+    {
+      "schema": "public",
+      "name": "unlock_home_admin_v2",
+      "arguments": "requested_home_id uuid, requested_pin text",
+      "result": "TABLE(outcome text, retry_after timestamp with time zone, session_token text, admin_user_id uuid, admin_role home_member_role, admin_display_name text, expires_at timestamp with time zone)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "57ddab65c89b5f3b26e643006b1ae5de"
+    },
+    {
+      "schema": "public",
+      "name": "validate_home_admin_session",
+      "arguments": "requested_home_id uuid, requested_session_token text, requested_touch boolean DEFAULT true",
+      "result": "TABLE(admin_user_id uuid, admin_role home_member_role, expires_at timestamp with time zone)",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "ea47a153688dad9c4a689a63d09228ce"
+    }
+  ]
+}

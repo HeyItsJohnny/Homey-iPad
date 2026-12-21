@@ -13,6 +13,7 @@ struct HomeMemberDisplay: Identifiable, Hashable {
     let email: String?
     let avatarURL: URL?
     let isCurrentUser: Bool
+    let familyRecord: FamilyMemberRecord?
 
     var id: UUID { membershipId }
 
@@ -29,7 +30,8 @@ struct HomeMemberDisplay: Identifiable, Hashable {
         displayName: String? = nil,
         email: String?,
         avatarURL: URL?,
-        isCurrentUser: Bool
+        isCurrentUser: Bool,
+        familyRecord: FamilyMemberRecord? = nil
     ) {
         self.membershipId = id
         self.homeId = homeId
@@ -43,6 +45,7 @@ struct HomeMemberDisplay: Identifiable, Hashable {
         self.email = email
         self.avatarURL = avatarURL
         self.isCurrentUser = isCurrentUser
+        self.familyRecord = familyRecord
     }
 
     init(

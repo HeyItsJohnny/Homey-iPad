@@ -5,6 +5,7 @@ struct ChoreOccurrenceDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var authenticationService: AuthenticationService
     @EnvironmentObject private var homeService: HomeService
+    @State private var showsIconEditor = false
     @StateObject private var viewModel: ChoreOccurrenceDetailViewModel
     @State private var isPresentingManageChore = false
     @State private var isConfirmingSkip = false
@@ -97,7 +98,8 @@ struct ChoreOccurrenceDetailView: View {
     }
 
     private var currentUserId: UUID? {
-        authenticationService.currentUser?.id
+        if FamilyMembersActivation.backendInstalled { return homeService.assignmentMembersForSelectedHome().first(where: { $0.isCurrentUser })?.userId }
+        return authenticationService.currentUser?.id
     }
 
     private var currentRole: HomeMemberRole? {
@@ -130,6 +132,15 @@ struct ChoreOccurrenceDetailView: View {
         let statusStyle = ChoreOccurrenceStatusStyle(displayStatus: personalDisplayStatus(for: occurrence))
 
         return VStack(alignment: .leading, spacing: 10) {
+            TaskIconTile(key: occurrence.iconKey, size: 72)
+            if currentRole == .owner || currentRole == .admin {
+                Button("Change Icon") { showsIconEditor = true }.disabled(!TaskIconActivation.hostedContractsVerified)
+                    .sheet(isPresented: $showsIconEditor, onDismiss: {
+                        Task { await viewModel.load(homeId: homeService.selectedHomeID, currentUserId: currentUserId, currentRole: currentRole) }
+                    }) {
+                        TaskIconMetadataEditor(homeID: occurrence.homeId, recordID: occurrence.templateId, engine: .template, title: occurrence.titleSnapshot, originalKey: occurrence.iconKey)
+                    }
+            }
             Text(occurrence.titleSnapshot)
                 .font(.system(size: 32, weight: .bold, design: .rounded))
                 .foregroundStyle(HomeyTheme.textPrimary)
@@ -260,8 +271,13 @@ struct ChoreOccurrenceDetailView: View {
                     actionLabel("Submit Chore", systemImage: "checkmark.circle.fill")
                 }
                 .buttonStyle(HomeyPrimaryButtonStyle())
-                .disabled(viewModel.isPerformingAction)
+                .disabled(viewModel.isPerformingAction || occurrence.requiresPhoto)
                 .accessibilityLabel("Submit Chore")
+                if occurrence.requiresPhoto {
+                    Text("Photo-required completion is not available yet.")
+                        .font(.footnote)
+                        .foregroundStyle(HomeyTheme.textSecondary)
+                }
 
                 if personalStatus == .notStarted {
                     Button(role: .destructive) {
@@ -296,12 +312,12 @@ struct ChoreOccurrenceDetailView: View {
     private func completedSummary(for occurrence: ChoreOccurrence, assignee: ChoreOccurrenceAssignee?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let completedAt = assignee?.completedAt ?? occurrence.completedAt {
-                detailRow("Completed", value: ChoreOccurrenceDetailFormatters.fullDateTime.string(from: completedAt), systemImage: "checkmark.circle")
+                detailRow("Completed", value: ChoreDateOnlyFormatter.display(completedAt, timezone: homeTimezone, dateStyle: .long, timeStyle: .short), systemImage: "checkmark.circle")
             }
             if let approvedAt = occurrence.approvedAt {
-                detailRow("Approved", value: ChoreOccurrenceDetailFormatters.fullDateTime.string(from: approvedAt), systemImage: "checkmark.seal")
+                detailRow("Approved", value: ChoreDateOnlyFormatter.display(approvedAt, timezone: homeTimezone, dateStyle: .long, timeStyle: .short), systemImage: "checkmark.seal")
             } else if occurrence.requiresApproval, let completedAt = assignee?.completedAt {
-                detailRow("Approved", value: ChoreOccurrenceDetailFormatters.fullDateTime.string(from: completedAt), systemImage: "checkmark.seal")
+                detailRow("Approved", value: ChoreDateOnlyFormatter.display(completedAt, timezone: homeTimezone, dateStyle: .long, timeStyle: .short), systemImage: "checkmark.seal")
             }
             detailRow("Points Awarded", value: "\(occurrence.pointsValue) \(occurrence.pointsValue == 1 ? "point" : "points")", systemImage: "star")
         }
@@ -316,7 +332,7 @@ struct ChoreOccurrenceDetailView: View {
             if let pendingSubmission = viewModel.pendingSubmission {
                 detailRow(
                     "Submitted",
-                    value: ChoreOccurrenceDetailFormatters.fullDateTime.string(from: pendingSubmission.submittedAt),
+                    value: ChoreDateOnlyFormatter.display(pendingSubmission.submittedAt, timezone: homeTimezone, dateStyle: .long, timeStyle: .short),
                     systemImage: "tray.and.arrow.up"
                 )
 
@@ -403,14 +419,14 @@ struct ChoreOccurrenceDetailView: View {
     }
 
     private func dueText(for occurrence: ChoreOccurrence) -> String {
-        ChoreOccurrenceDetailFormatters.fullDate.string(from: occurrence.dueAt)
+        ChoreDateOnlyFormatter.display(occurrence.dueAt, timezone: homeTimezone, dateStyle: .full)
     }
 
     private func timeText(for occurrence: ChoreOccurrence) -> String {
         if occurrence.isAllDay {
             return "All Day"
         }
-        return "\(ChoreOccurrenceDetailFormatters.time.string(from: occurrence.dueAt)) - \(ChoreOccurrenceDetailFormatters.time.string(from: occurrence.endAt))"
+        return "\(ChoreDateOnlyFormatter.display(occurrence.dueAt, timezone: homeTimezone, dateStyle: .none, timeStyle: .short)) - \(ChoreDateOnlyFormatter.display(occurrence.endAt, timezone: homeTimezone, dateStyle: .none, timeStyle: .short))"
     }
 
     private func assignmentText(for occurrence: ChoreOccurrence) -> String {
@@ -504,9 +520,9 @@ struct ChoreOccurrenceDetailView: View {
         }
 
         if !homeService.hasLoadedMembersForSelectedHome() {
-            await homeService.loadMembers(for: selectedHome.id, currentUser: currentUser)
+            await homeService.loadAssignmentMembers(for: selectedHome.id, currentUser: currentUser)
         }
-        viewModel.updateMembers(homeService.membersForSelectedHome())
+        viewModel.updateMembers(homeService.assignmentMembersForSelectedHome())
     }
 }
 

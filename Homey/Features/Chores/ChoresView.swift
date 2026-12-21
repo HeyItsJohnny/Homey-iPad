@@ -112,6 +112,18 @@ struct ChoresView: View {
         .onChange(of: visibleTabs) { _, _ in
             keepSelectedTabAvailable()
         }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: Notification.Name("homeyMembersDidChange")) {
+                if let home = homeService.selectedHomeID, let user = authenticationService.currentUser {
+                    await homeService.loadAssignmentMembers(for: home, currentUser: user, forceRefresh: true)
+                }
+            }
+        }
+        .task(id: homeService.recipeSaveGeneration) {
+            if let home = homeService.selectedHomeID, let user = authenticationService.currentUser {
+                await homeService.loadAssignmentMembers(for: home, currentUser: user)
+            }
+        }
         .task(id: ChoresAttentionLoadKey(
             homeId: selectedHomeID,
             currentUserId: authenticationService.currentUser?.id,
@@ -174,7 +186,7 @@ struct ChoresView: View {
                 homeId: selectedHomeID,
                 currentRole: currentRole,
                 timezone: selectedHomeTimezone,
-                members: homeService.membersForSelectedHome()
+                members: homeService.assignmentMembersForSelectedHome()
             ) {
                 selectedTab = .myChores
                 firstRunViewModel.markCreatedContent()

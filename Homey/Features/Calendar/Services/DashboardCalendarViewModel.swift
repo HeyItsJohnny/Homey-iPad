@@ -140,7 +140,7 @@ final class DashboardCalendarViewModel: ObservableObject {
             }
         } catch {
             #if DEBUG
-            print("Dashboard calendar Realtime unavailable: \(String(reflecting: error))")
+            print("[Homey] DashboardCalendarViewModel: diagnostic context omitted.")
             #endif
         }
     }

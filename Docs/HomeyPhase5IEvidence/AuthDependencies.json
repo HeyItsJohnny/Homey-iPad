@@ -1,0 +1,61 @@
+{
+  "hook": {
+    "acl": "{postgres=X/postgres,supabase_auth_admin=X/postgres}",
+    "owner": "postgres",
+    "body_md5": "c76f85ee03f826be653d12323f131361",
+    "settings": [
+      "search_path=\"\""
+    ],
+    "signature": "homey_hub_private.access_token_hook(jsonb)"
+  },
+  "auth_actor_fks": [
+    {
+      "name": "home_members_user_id_fkey",
+      "table": "home_members",
+      "validated": true,
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "chore_approvals_reviewed_by_fkey",
+      "table": "chore_approvals",
+      "validated": true,
+      "definition": "FOREIGN KEY (reviewed_by) REFERENCES auth.users(id)"
+    },
+    {
+      "name": "daily_task_completions_completed_by_fkey",
+      "table": "daily_task_completions",
+      "validated": true,
+      "definition": "FOREIGN KEY (completed_by) REFERENCES auth.users(id)"
+    },
+    {
+      "name": "daily_task_completions_undone_by_fkey",
+      "table": "daily_task_completions",
+      "validated": true,
+      "definition": "FOREIGN KEY (undone_by) REFERENCES auth.users(id)"
+    },
+    {
+      "name": "home_admin_sessions_admin_user_id_fkey",
+      "table": "home_admin_sessions",
+      "validated": true,
+      "definition": "FOREIGN KEY (admin_user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "home_admin_sessions_requester_user_id_fkey",
+      "table": "home_admin_sessions",
+      "validated": true,
+      "definition": "FOREIGN KEY (requester_user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "principals_enrolled_by_fkey",
+      "table": "homey_hub_private.principals",
+      "validated": true,
+      "definition": "FOREIGN KEY (enrolled_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "principals_user_id_fkey",
+      "table": "homey_hub_private.principals",
+      "validated": true,
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    }
+  ]
+}

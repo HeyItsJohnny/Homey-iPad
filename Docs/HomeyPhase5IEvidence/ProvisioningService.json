@@ -1,0 +1,9 @@
+{
+  "project": "czddjigvnliclcjyxqoc",
+  "name": "homey-provision-household-device",
+  "status": "ACTIVE",
+  "version": 1,
+  "verify_jwt": true,
+  "ezbr_sha256": "48d84593e8943b7804535ab6f8619c7d8606d63c90526214b9e23e277ce728d8",
+  "source_sha256": "b03257fb5b833e3531b90107f94db6a4c23e7d1489a2a7012f9b266a1e4f329c"
+}

@@ -11,18 +11,12 @@ enum CalendarEventColorResolver {
               let color = Color(hex: category.colorHex) else {
             #if DEBUG
             print("Calendar event color fallback used")
-            print("calendar_event_id: \(event.eventId.uuidString)")
-            print("category_id: \(event.categoryId?.uuidString ?? "nil")")
-            print("color_source: fallback")
             #endif
             return fallback
         }
 
         #if DEBUG
-        // print("Calendar event color resolved from category")
-        print("calendar_event_id: \(event.eventId.uuidString)")
-        print("category_id: \(category.id.uuidString)")
-        print("color_hex: \(category.colorHex)")
+        print("[Homey] CalendarEventColorResolver: diagnostic context omitted.")
         #endif
         return color
     }

@@ -1,0 +1,19 @@
+{
+  "Debug": {
+    "exit_code": 0,
+    "succeeded": true,
+    "log": "/private/tmp/homey-phase4d-debug.log"
+  },
+  "Release": {
+    "exit_code": 0,
+    "succeeded": true,
+    "log": "/private/tmp/homey-phase4d-release.log"
+  },
+  "xcode": "27.2 (27B52)",
+  "destination": "generic/platform=iOS",
+  "signing": "CODE_SIGNING_ALLOWED=NO",
+  "archive_or_upload": false,
+  "bundle_identifier": "JohnnyLaroco.HomeyiPad",
+  "marketing_version": "1.0.0",
+  "build_number": "15"
+}

@@ -1,0 +1,45 @@
+{
+  "ipad": {
+    "task_start_file_count": 396,
+    "changed": [
+      "Tests/WeeklyTasksChecks.swift",
+      "Tests/RestrictedHouseholdHubChecks.swift",
+      "Tests/run-weekly-tasks-checks.py",
+      "Homey/Features/Chores/ChoreEditorView.swift",
+      "Homey/Features/Chores/ChoreHistoryView.swift",
+      "Homey/Features/Chores/ChoresHomeHubView.swift",
+      "Homey/Features/Chores/MyRewardsView.swift",
+      "Homey/Features/Chores/ChoreOccurrenceDetailView.swift",
+      "Homey/Features/Chores/HouseChoresView.swift",
+      "Homey/Features/Chores/ChoreQuickSetupView.swift",
+      "Homey/Features/Chores/MyChoresView.swift",
+      "Homey/Features/MainApp/Views/HomeAdminPINContracts.swift",
+      "Homey/Features/Chores/WeeklyTasks/WeeklyTasksReader.swift",
+      "Homey/Features/Chores/WeeklyTasks/WeeklyTasksModels.swift",
+      "Homey/Features/Chores/Drafts/ChoreTemplateDraft.swift",
+      "Homey/Features/Chores/Models/ChoreModels.swift",
+      "Homey/Features/Chores/Models/ChoreEnums.swift",
+      "Homey/Features/Chores/Support/ChoreRepositoryError.swift",
+      "Homey/Features/Chores/Support/ChoreDateFormatters.swift",
+      "Homey/Features/Chores/Data/ChoreCalendarSyncService.swift",
+      "Homey/Features/Chores/Data/ChoresRepository.swift",
+      "Homey.xcodeproj/project.xcworkspace/xcuserdata/johnnylaroco.xcuserdatad/UserInterfaceState.xcuserstate"
+    ],
+    "new": [
+      "Tests/run-phase4d-compatibility-checks.py",
+      "Tests/Phase4DCompatibilityChecks.swift",
+      "Docs/WeeklyTasksPhase4DiPadCompatibility.md",
+      "Homey/Features/Chores/Support/HouseChoreCompatibility.swift",
+      "Docs/WeeklyTasksPhase4DEvidence/HostedContractObservation.json",
+      "Docs/WeeklyTasksPhase4DEvidence/BuildResults.json",
+      "Docs/WeeklyTasksPhase4DEvidence/Validation.json"
+    ],
+    "protected_settings_auth_pins_entitlements_unchanged": true
+  },
+  "iphone": {
+    "task_start_file_count": 967,
+    "changed": [],
+    "new": [],
+    "protected_settings_auth_pins_entitlements_unchanged": true
+  }
+}

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct AuthenticationView: View {
+    @EnvironmentObject private var authentication: AuthenticationService
+    @State private var showsFamilyHubSetup = false
     @State private var destination: AuthenticationDestination = .login
 
     var body: some View {
@@ -9,7 +11,8 @@ struct AuthenticationView: View {
             case .login:
                 LoginView(
                     onCreateAccount: { destination = .signUp },
-                    onForgotPassword: { destination = .forgotPassword }
+                    onForgotPassword: { destination = .forgotPassword },
+                    onFamilyHubSetup: familyHubSetupAction
                 )
             case .signUp:
                 SignUpView(
@@ -26,6 +29,16 @@ struct AuthenticationView: View {
                 )
             }
         }
+        .fullScreenCover(isPresented: $showsFamilyHubSetup) {
+            if FamilyHubQRActivation.liveEnabled {
+                FamilyHubQRSetupView(authentication: authentication)
+            }
+        }
+    }
+    private var familyHubSetupAction: (() -> Void)? {
+        guard authentication.session == nil, !authentication.isLoading else { return nil }
+        guard FamilyHubQRActivation.liveEnabled else { return nil }
+        return { showsFamilyHubSetup = true }
     }
 }
 

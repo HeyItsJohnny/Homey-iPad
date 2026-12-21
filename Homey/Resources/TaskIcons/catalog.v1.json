@@ -1,0 +1,749 @@
+{
+  "version": 1,
+  "upstream": "https://github.com/tabler/tabler-icons",
+  "commit": "e38c1c2c9bce814509e68e0da4c02e1438d9231c",
+  "license": "MIT",
+  "categories": [
+    "Personal Care",
+    "Bedroom",
+    "Cleaning",
+    "Kitchen",
+    "Pets",
+    "School",
+    "Outdoors",
+    "Family",
+    "Activities",
+    "Other"
+  ],
+  "icons": [
+    {
+      "id": "brush-teeth",
+      "label": "Brush Teeth",
+      "category": "Personal Care",
+      "tabler": "dental",
+      "asset": "TaskIcon-brush-teeth",
+      "keywords": "brush teeth toothbrush tooth brushing dental",
+      "sha256": "245e0590f6f8e152e83739d6e6f040d8a2db6564ef090031cf688f62fb59391b"
+    },
+    {
+      "id": "wash-hands",
+      "label": "Wash Hands",
+      "category": "Personal Care",
+      "tabler": "hand-sanitizer",
+      "asset": "TaskIcon-wash-hands",
+      "keywords": "wash hands",
+      "sha256": "6823f1cf5036665d0e7e8e17ef83e9613f4b4fdf2cc6cf174e7c5f222227c85f"
+    },
+    {
+      "id": "bath",
+      "label": "Bath Time",
+      "category": "Personal Care",
+      "tabler": "bath",
+      "asset": "TaskIcon-bath",
+      "keywords": "bath",
+      "sha256": "630dffc69dbb6b19139cf8e1bbb7722aa1c1ae2262e91d0f3fe3a3052a54df16"
+    },
+    {
+      "id": "shirt",
+      "label": "Get Dressed",
+      "category": "Personal Care",
+      "tabler": "shirt",
+      "asset": "TaskIcon-shirt",
+      "keywords": "shirt",
+      "sha256": "ef988788499b726d3a5b2744a8242aefd64c8801c32016239b138379c788771a"
+    },
+    {
+      "id": "shoe",
+      "label": "Put on Shoes",
+      "category": "Personal Care",
+      "tabler": "shoe",
+      "asset": "TaskIcon-shoe",
+      "keywords": "shoe",
+      "sha256": "59548a241723209fd41d0640f4fb1cded4fb81a03c1c3190ea2893e37749847b"
+    },
+    {
+      "id": "toilet-paper",
+      "label": "Bathroom",
+      "category": "Personal Care",
+      "tabler": "toilet-paper",
+      "asset": "TaskIcon-toilet-paper",
+      "keywords": "toilet paper",
+      "sha256": "72263d1e97d7d6a3517e670072b26d8691a91f56770cf3779daa3a0b1145ea97"
+    },
+    {
+      "id": "moon",
+      "label": "Bedtime",
+      "category": "Personal Care",
+      "tabler": "moon",
+      "asset": "TaskIcon-moon",
+      "keywords": "moon",
+      "sha256": "7cabaae40eea65310da478d3cad30b23cf1d7e99adad56378f82824338079668"
+    },
+    {
+      "id": "bottle",
+      "label": "Drink Water",
+      "category": "Personal Care",
+      "tabler": "bottle",
+      "asset": "TaskIcon-bottle",
+      "keywords": "bottle",
+      "sha256": "839ed1a7cf6a84d1e3ddb906122e275c861afe0f4f8456a8490a979ef5aaff75"
+    },
+    {
+      "id": "bed",
+      "label": "Make the Bed",
+      "category": "Bedroom",
+      "tabler": "bed",
+      "asset": "TaskIcon-bed",
+      "keywords": "bed",
+      "sha256": "4b7c012fe69f47adb081c97dfdfae715228ac7af4f97e80b326d8c3f39f2e1c5"
+    },
+    {
+      "id": "hanger",
+      "label": "Hang Clothes",
+      "category": "Bedroom",
+      "tabler": "hanger",
+      "asset": "TaskIcon-hanger",
+      "keywords": "hanger",
+      "sha256": "d4c58ec6f652f7eefb6f6f7bd758f83803fdcdb4b3ebd5ce60286cd32ba2d19d"
+    },
+    {
+      "id": "box",
+      "label": "Put Things Away",
+      "category": "Bedroom",
+      "tabler": "box",
+      "asset": "TaskIcon-box",
+      "keywords": "box tidy toys clean",
+      "sha256": "9c41c0236687a8ffa1c00e7de7c6a1c55bef1073c8adaf2c277f6f36f4552a8f"
+    },
+    {
+      "id": "lamp",
+      "label": "Turn Off Lights",
+      "category": "Bedroom",
+      "tabler": "lamp",
+      "asset": "TaskIcon-lamp",
+      "keywords": "lamp",
+      "sha256": "c6bccea2d59a63b6cce2735f3f52310bd9f67e17f5ac6f6d1c7cf91d61ca64bd"
+    },
+    {
+      "id": "basket",
+      "label": "Laundry",
+      "category": "Bedroom",
+      "tabler": "basket",
+      "asset": "TaskIcon-basket",
+      "keywords": "basket",
+      "sha256": "cc823724133cedd6a891894c72d93acca0e729b8c8528f19a9f09e53f40f584d"
+    },
+    {
+      "id": "sock",
+      "label": "Match Socks",
+      "category": "Bedroom",
+      "tabler": "sock",
+      "asset": "TaskIcon-sock",
+      "keywords": "sock",
+      "sha256": "5a3c1d776b5f191095ac2064c5c348b7103714b9edd71a99c4dc4fd3a055b4db"
+    },
+    {
+      "id": "pillow",
+      "label": "Pillows",
+      "category": "Bedroom",
+      "tabler": "pillow",
+      "asset": "TaskIcon-pillow",
+      "keywords": "pillow",
+      "sha256": "5df30c76268565bc45ab2ff5c7a4c66012e3ffe104c0aee144ffa106830e06b3"
+    },
+    {
+      "id": "armchair",
+      "label": "Tidy Chair",
+      "category": "Bedroom",
+      "tabler": "armchair",
+      "asset": "TaskIcon-armchair",
+      "keywords": "armchair",
+      "sha256": "853eb459649ba18497e0247d8a6db963da8ea4bc317ea76ea5cf26be3e3e70f7"
+    },
+    {
+      "id": "broom",
+      "label": "Sweep",
+      "category": "Cleaning",
+      "tabler": "brush",
+      "asset": "TaskIcon-broom",
+      "keywords": "broom",
+      "sha256": "3067f83bfe52f9e09b631b0ef414b4c7c072cab6dd8bb5f4aed167de5d37ab97"
+    },
+    {
+      "id": "spray",
+      "label": "Clean Surfaces",
+      "category": "Cleaning",
+      "tabler": "spray",
+      "asset": "TaskIcon-spray",
+      "keywords": "spray",
+      "sha256": "5fbed35f329d3c88fe36f4e7bf9ab9ee8d0668bedc8cd579f7fafd5da65779a2"
+    },
+    {
+      "id": "bucket",
+      "label": "Mop",
+      "category": "Cleaning",
+      "tabler": "bucket",
+      "asset": "TaskIcon-bucket",
+      "keywords": "bucket",
+      "sha256": "6bf819cc6ca4497d4515c6c4a5454e167213be83eedb81f778f91d98cc6975b9"
+    },
+    {
+      "id": "vacuum-cleaner",
+      "label": "Vacuum",
+      "category": "Cleaning",
+      "tabler": "vacuum-cleaner",
+      "asset": "TaskIcon-vacuum-cleaner",
+      "keywords": "vacuum cleaner",
+      "sha256": "ebbca1ea5e9269158b55493b776d8d1d7e2c1960071c035e5679566ac47dbdfd"
+    },
+    {
+      "id": "trash",
+      "label": "Take Out Trash",
+      "category": "Cleaning",
+      "tabler": "trash",
+      "asset": "TaskIcon-trash",
+      "keywords": "trash",
+      "sha256": "4b90fa07a6d980736951d9e83b91432972b2bcecf81be4578608a0983f2ebc9d"
+    },
+    {
+      "id": "recycle",
+      "label": "Recycling",
+      "category": "Cleaning",
+      "tabler": "recycle",
+      "asset": "TaskIcon-recycle",
+      "keywords": "recycle",
+      "sha256": "0cde16170a69b23f1737e74b7cb4588d71985243ac57cb8e6e7242d6020eb2af"
+    },
+    {
+      "id": "wash",
+      "label": "Wash Clothes",
+      "category": "Cleaning",
+      "tabler": "wash",
+      "asset": "TaskIcon-wash",
+      "keywords": "wash",
+      "sha256": "822371ff2850abc7110577787cc6eb755fe2c98c32376f3ec85fcbc9829c0fbb"
+    },
+    {
+      "id": "window",
+      "label": "Clean Windows",
+      "category": "Cleaning",
+      "tabler": "window",
+      "asset": "TaskIcon-window",
+      "keywords": "window",
+      "sha256": "75508d9ec3140b3edf5530964a7faa444136fe9233232fb47b11c69751ae38e9"
+    },
+    {
+      "id": "droplet",
+      "label": "Wipe Spills",
+      "category": "Cleaning",
+      "tabler": "droplet",
+      "asset": "TaskIcon-droplet",
+      "keywords": "droplet",
+      "sha256": "c9432a9be52d7375c760add5d405903b6b8b29e88f38abd0d192c87048df7a0f"
+    },
+    {
+      "id": "tools-kitchen-2",
+      "label": "Set the Table",
+      "category": "Kitchen",
+      "tabler": "tools-kitchen-2",
+      "asset": "TaskIcon-tools-kitchen-2",
+      "keywords": "tools kitchen 2",
+      "sha256": "9d106a7352a9086cc72c5d5525e85572a6505001031e52aa9949918d5eebabe3"
+    },
+    {
+      "id": "chef-hat",
+      "label": "Cooking",
+      "category": "Kitchen",
+      "tabler": "chef-hat",
+      "asset": "TaskIcon-chef-hat",
+      "keywords": "chef hat",
+      "sha256": "1508c7329758632736c8eb5cbe378476f7b3d337deb34cb62889662881fb0307"
+    },
+    {
+      "id": "fridge",
+      "label": "Put Away Groceries",
+      "category": "Kitchen",
+      "tabler": "fridge",
+      "asset": "TaskIcon-fridge",
+      "keywords": "fridge",
+      "sha256": "9b4d9459ee8aebbb5c8da639af49ec2907398dce2729eb5aed7e1f5f34f847e5"
+    },
+    {
+      "id": "microwave",
+      "label": "Warm Food",
+      "category": "Kitchen",
+      "tabler": "microwave",
+      "asset": "TaskIcon-microwave",
+      "keywords": "microwave",
+      "sha256": "9290a48057deb6c2b3d52c529225431019c5fe078c8fa0e2fa08097ca852956e"
+    },
+    {
+      "id": "glass",
+      "label": "Clear Cups",
+      "category": "Kitchen",
+      "tabler": "glass",
+      "asset": "TaskIcon-glass",
+      "keywords": "glass",
+      "sha256": "20101fa329a890813f02eda2a95f0b92b8935acaf6d750a87e98d706533bc8d4"
+    },
+    {
+      "id": "apple",
+      "label": "Healthy Snack",
+      "category": "Kitchen",
+      "tabler": "apple",
+      "asset": "TaskIcon-apple",
+      "keywords": "apple",
+      "sha256": "50db86a52b9566ed3ce80a0a29382b0d976f8ed3dc56261f1a898cbd7ca2dc08"
+    },
+    {
+      "id": "carrot",
+      "label": "Vegetables",
+      "category": "Kitchen",
+      "tabler": "carrot",
+      "asset": "TaskIcon-carrot",
+      "keywords": "carrot",
+      "sha256": "ac5f7f612a7d0d508509a46395d34778f3688a7375d877336de45938962985bd"
+    },
+    {
+      "id": "bread",
+      "label": "Breakfast",
+      "category": "Kitchen",
+      "tabler": "bread",
+      "asset": "TaskIcon-bread",
+      "keywords": "bread",
+      "sha256": "c6891eb8ec00351fb42a16702716e207385b7a3c536d029b5d8f650eb5a8e2f0"
+    },
+    {
+      "id": "egg",
+      "label": "Help with Breakfast",
+      "category": "Kitchen",
+      "tabler": "egg",
+      "asset": "TaskIcon-egg",
+      "keywords": "egg",
+      "sha256": "5702f7eabaaf6ec4afc3dd6bcf3b7f48ce44cd7415b60e4bf6538c04d7dbd011"
+    },
+    {
+      "id": "paw",
+      "label": "Pet Care",
+      "category": "Pets",
+      "tabler": "paw",
+      "asset": "TaskIcon-paw",
+      "keywords": "paw",
+      "sha256": "175d0c25e0c5b54c017233cd5446edf8e7cd4baa84aa7fa7be70e9c14e758855"
+    },
+    {
+      "id": "dog",
+      "label": "Walk the Dog",
+      "category": "Pets",
+      "tabler": "dog",
+      "asset": "TaskIcon-dog",
+      "keywords": "dog",
+      "sha256": "0b9d24084db08758cdc9e0f8f05ce414b94d499aee85ba46d1a2073d4e9cf3e7"
+    },
+    {
+      "id": "cat",
+      "label": "Feed the Cat",
+      "category": "Pets",
+      "tabler": "cat",
+      "asset": "TaskIcon-cat",
+      "keywords": "cat",
+      "sha256": "eb88199a30bda2290cc017798c5865533d429166df437bc15a968e605735576d"
+    },
+    {
+      "id": "fish",
+      "label": "Feed Fish",
+      "category": "Pets",
+      "tabler": "fish",
+      "asset": "TaskIcon-fish",
+      "keywords": "fish",
+      "sha256": "e1e8e7131f6284571e61e7435fb2cbe640db24e6262372da8a5c40e319b8e591"
+    },
+    {
+      "id": "bowl",
+      "label": "Pet Food",
+      "category": "Pets",
+      "tabler": "bowl",
+      "asset": "TaskIcon-bowl",
+      "keywords": "bowl",
+      "sha256": "e28a3f781c036d703d237ef70511e76924d081ac881fb066b94c37dadb3bf235"
+    },
+    {
+      "id": "bone",
+      "label": "Pet Treat",
+      "category": "Pets",
+      "tabler": "bone",
+      "asset": "TaskIcon-bone",
+      "keywords": "bone",
+      "sha256": "b6bc892cbb5fb86e92dabc2f6df671d36807788a9424e9a83fbf577d963f1bf3"
+    },
+    {
+      "id": "book",
+      "label": "Reading",
+      "category": "School",
+      "tabler": "book",
+      "asset": "TaskIcon-book",
+      "keywords": "book",
+      "sha256": "1f55b129a72746a98e1aaffc55ae7b43d004db036968afb022b3f9fbd7da87c9"
+    },
+    {
+      "id": "backpack",
+      "label": "Pack Bag",
+      "category": "School",
+      "tabler": "backpack",
+      "asset": "TaskIcon-backpack",
+      "keywords": "backpack",
+      "sha256": "b5e8fc7d4c2a97a7809379d4225d4467250cf8c54a6f650bd20972f1d291cccf"
+    },
+    {
+      "id": "pencil",
+      "label": "Writing",
+      "category": "School",
+      "tabler": "pencil",
+      "asset": "TaskIcon-pencil",
+      "keywords": "pencil",
+      "sha256": "422796681dab2177b958836952b0a581025013a78d8a8c9df9c1af43f62d0e97"
+    },
+    {
+      "id": "ruler",
+      "label": "Schoolwork",
+      "category": "School",
+      "tabler": "ruler",
+      "asset": "TaskIcon-ruler",
+      "keywords": "ruler",
+      "sha256": "7e1e533c11f49282dab450319d3ed237685df91f17e1e6911196322658baaf78"
+    },
+    {
+      "id": "calculator",
+      "label": "Math",
+      "category": "School",
+      "tabler": "calculator",
+      "asset": "TaskIcon-calculator",
+      "keywords": "calculator",
+      "sha256": "44ec05c7a5e8ad6b9cb6d0e5f58049746c51d163a0eface1cbb7d780976800ed"
+    },
+    {
+      "id": "notebook",
+      "label": "Homework",
+      "category": "School",
+      "tabler": "notebook",
+      "asset": "TaskIcon-notebook",
+      "keywords": "notebook",
+      "sha256": "7230c7c41218940e2d1521ac29f0aacb196329dbfa6752eb07bede82169a3990"
+    },
+    {
+      "id": "school",
+      "label": "School",
+      "category": "School",
+      "tabler": "school",
+      "asset": "TaskIcon-school",
+      "keywords": "school",
+      "sha256": "8817457400645445cc584dcb45315cc01c7bd0dd07e1ac9791fd176328d29edb"
+    },
+    {
+      "id": "chalkboard",
+      "label": "Learning",
+      "category": "School",
+      "tabler": "chalkboard",
+      "asset": "TaskIcon-chalkboard",
+      "keywords": "chalkboard",
+      "sha256": "028e0277a11690197cd4e132a8c15f34a2c844d2f8e19da076e811d676364e1a"
+    },
+    {
+      "id": "plant",
+      "label": "Water Plants",
+      "category": "Outdoors",
+      "tabler": "plant",
+      "asset": "TaskIcon-plant",
+      "keywords": "plant",
+      "sha256": "eba97e26217f276326b8a09cfa191aff0ecc8a81e63b20011c96053442d76c7f"
+    },
+    {
+      "id": "tree",
+      "label": "Garden",
+      "category": "Outdoors",
+      "tabler": "tree",
+      "asset": "TaskIcon-tree",
+      "keywords": "tree",
+      "sha256": "91499ea172464621460aed6a9602dbf8d8db6d19ec339ba99ebfaf057ee80782"
+    },
+    {
+      "id": "flower",
+      "label": "Flowers",
+      "category": "Outdoors",
+      "tabler": "flower",
+      "asset": "TaskIcon-flower",
+      "keywords": "flower",
+      "sha256": "fc0e05fd927e64dd04b35fdb0332ad9e09771d3a9add0a38bb9d9eb67efa3536"
+    },
+    {
+      "id": "leaf",
+      "label": "Pick Up Leaves",
+      "category": "Outdoors",
+      "tabler": "leaf",
+      "asset": "TaskIcon-leaf",
+      "keywords": "leaf",
+      "sha256": "ca3b92ae35e9b8e7e94746cc4e51301ee2f85b4760a03a62250eb418f39a063a"
+    },
+    {
+      "id": "shovel",
+      "label": "Gardening",
+      "category": "Outdoors",
+      "tabler": "shovel",
+      "asset": "TaskIcon-shovel",
+      "keywords": "shovel",
+      "sha256": "0b4e79cd526cb275d0e8f1f52aa32097b72eac3fbdc303b4449b79e33883af1c"
+    },
+    {
+      "id": "sun",
+      "label": "Go Outside",
+      "category": "Outdoors",
+      "tabler": "sun",
+      "asset": "TaskIcon-sun",
+      "keywords": "sun",
+      "sha256": "6677490605af8987d55d6e4185b1f6c241eced65b63ccfece68cadb7ce90fbb5"
+    },
+    {
+      "id": "cloud",
+      "label": "Weather",
+      "category": "Outdoors",
+      "tabler": "cloud",
+      "asset": "TaskIcon-cloud",
+      "keywords": "cloud",
+      "sha256": "abbbc58eb9bdd3e5b1f41b28b1d9743274d79762d248c88d72455c47f674f8e2"
+    },
+    {
+      "id": "umbrella",
+      "label": "Rain Gear",
+      "category": "Outdoors",
+      "tabler": "umbrella",
+      "asset": "TaskIcon-umbrella",
+      "keywords": "umbrella",
+      "sha256": "860606c9f9c2ff37d94d26ee4ff248f8ff5313e08dea75014d8d038e71b7409e"
+    },
+    {
+      "id": "home",
+      "label": "Home",
+      "category": "Family",
+      "tabler": "home",
+      "asset": "TaskIcon-home",
+      "keywords": "home",
+      "sha256": "069600f461f3e967685765723a851af7b35f24b715e03d41a2928152cf75644c"
+    },
+    {
+      "id": "heart",
+      "label": "Be Kind",
+      "category": "Family",
+      "tabler": "heart",
+      "asset": "TaskIcon-heart",
+      "keywords": "heart",
+      "sha256": "332be1c5c3a67df766c69da053a0eb29a11aa74a262f4422b82bceaaf098b1e8"
+    },
+    {
+      "id": "friends",
+      "label": "Help Someone",
+      "category": "Family",
+      "tabler": "friends",
+      "asset": "TaskIcon-friends",
+      "keywords": "friends",
+      "sha256": "f5001c4101db56a96bfda624893c6b3544b4d5d0218a111881dea4bca1ab20e0"
+    },
+    {
+      "id": "users",
+      "label": "Family Time",
+      "category": "Family",
+      "tabler": "users",
+      "asset": "TaskIcon-users",
+      "keywords": "users",
+      "sha256": "a9892bcba1adad20184c0b50641b1a96a56fb9ef5135ff60462c664874021cc3"
+    },
+    {
+      "id": "gift",
+      "label": "Give a Gift",
+      "category": "Family",
+      "tabler": "gift",
+      "asset": "TaskIcon-gift",
+      "keywords": "gift",
+      "sha256": "6fd66354c15d2b62508bcf3699362c2cb45ff273cc591ebd9768f1f5426e2f92"
+    },
+    {
+      "id": "phone",
+      "label": "Call Family",
+      "category": "Family",
+      "tabler": "phone",
+      "asset": "TaskIcon-phone",
+      "keywords": "phone",
+      "sha256": "4659f9041061912c6382c6fde8d2455105ce2f29145df862d81d22f3a73f83e6"
+    },
+    {
+      "id": "mail",
+      "label": "Check Mail",
+      "category": "Family",
+      "tabler": "mail",
+      "asset": "TaskIcon-mail",
+      "keywords": "mail",
+      "sha256": "94ca7eed1a9b89c7d3345e7c62a622060a502645b4ae10b7ed160294583d3c33"
+    },
+    {
+      "id": "calendar",
+      "label": "Remember a Plan",
+      "category": "Family",
+      "tabler": "calendar",
+      "asset": "TaskIcon-calendar",
+      "keywords": "calendar",
+      "sha256": "8cf9ec1649b01832c5130ab6938012d101beed21ddca33a78f55a6bf2ef943b6"
+    },
+    {
+      "id": "key",
+      "label": "Bring Keys",
+      "category": "Family",
+      "tabler": "key",
+      "asset": "TaskIcon-key",
+      "keywords": "key",
+      "sha256": "2aed9dbae011d377c94cfee3ea68326fa98a7510964a9995dfe59c6610219046"
+    },
+    {
+      "id": "ball-football",
+      "label": "Play Ball",
+      "category": "Activities",
+      "tabler": "ball-football",
+      "asset": "TaskIcon-ball-football",
+      "keywords": "ball football",
+      "sha256": "8890c599c511f2393b46be9b78a7d9f68dfd765868dae5f563f10fa2575a235d"
+    },
+    {
+      "id": "bike",
+      "label": "Ride a Bike",
+      "category": "Activities",
+      "tabler": "bike",
+      "asset": "TaskIcon-bike",
+      "keywords": "bike",
+      "sha256": "3ee7df4fb336b02f431540d0175d425e13548e04bea6f209b941f5ddc5e087db"
+    },
+    {
+      "id": "music",
+      "label": "Music",
+      "category": "Activities",
+      "tabler": "music",
+      "asset": "TaskIcon-music",
+      "keywords": "music",
+      "sha256": "afd2fe98e580e1d4e9bf45d88165894b0e683e9141f63c312585d778b73d02c5"
+    },
+    {
+      "id": "palette",
+      "label": "Art",
+      "category": "Activities",
+      "tabler": "palette",
+      "asset": "TaskIcon-palette",
+      "keywords": "palette",
+      "sha256": "d9c39bf1ce00d10694015d9d736ae6006a7e7b2f0df776dd206e1058a9a700a7"
+    },
+    {
+      "id": "puzzle",
+      "label": "Puzzles",
+      "category": "Activities",
+      "tabler": "puzzle",
+      "asset": "TaskIcon-puzzle",
+      "keywords": "puzzle",
+      "sha256": "b51d3edacb69bde36e0914ba64998fe47875f25f0699a599a5407adf3ba6d14c"
+    },
+    {
+      "id": "swimming",
+      "label": "Swimming",
+      "category": "Activities",
+      "tabler": "swimming",
+      "asset": "TaskIcon-swimming",
+      "keywords": "swimming",
+      "sha256": "fdb4804a70cb2956a22c736430484cbc8bbe76c59977b916e0d57a1e0fc0f3e2"
+    },
+    {
+      "id": "yoga",
+      "label": "Stretch",
+      "category": "Activities",
+      "tabler": "yoga",
+      "asset": "TaskIcon-yoga",
+      "keywords": "yoga",
+      "sha256": "7bb814b1729dcc43ac2da4f8484f23e401ef3d308f2616a393f68b4110b347d6"
+    },
+    {
+      "id": "run",
+      "label": "Exercise",
+      "category": "Activities",
+      "tabler": "run",
+      "asset": "TaskIcon-run",
+      "keywords": "run",
+      "sha256": "3679b290a057b4fe4ddad7e3fa01348cd16281c1788165db30ab00a39a7728af"
+    },
+    {
+      "id": "star",
+      "label": "Do Your Best",
+      "category": "Other",
+      "tabler": "star",
+      "asset": "TaskIcon-star",
+      "keywords": "star",
+      "sha256": "c0b4afc60d311585f7c79c2ffd68d58eb5c1e3a3cd6d626cdc7792c5d3bbb49b"
+    },
+    {
+      "id": "checklist",
+      "label": "Task",
+      "category": "Other",
+      "tabler": "checklist",
+      "asset": "TaskIcon-checklist",
+      "keywords": "checklist",
+      "sha256": "7e6753a32e2207411201877467fb7b3c52645338a09c6612478e300d99ada973"
+    },
+    {
+      "id": "clock",
+      "label": "On Time",
+      "category": "Other",
+      "tabler": "clock",
+      "asset": "TaskIcon-clock",
+      "keywords": "clock",
+      "sha256": "971b0b2d3b5b17ae240cd3aac1a09710ab680d8c41900f1a37a0e430994d7fda"
+    },
+    {
+      "id": "alarm",
+      "label": "Wake Up",
+      "category": "Other",
+      "tabler": "alarm",
+      "asset": "TaskIcon-alarm",
+      "keywords": "alarm",
+      "sha256": "403930bdafc44dd650696e74dfe351690139d098bc2aa3c2038b86d0e4f2f124"
+    },
+    {
+      "id": "bell",
+      "label": "Reminder",
+      "category": "Other",
+      "tabler": "bell",
+      "asset": "TaskIcon-bell",
+      "keywords": "bell",
+      "sha256": "7ef4f0c56a58fc7ea27ded1c2ee5bc753d63f8851ce85b33da48ddeefe53faf8"
+    },
+    {
+      "id": "flag",
+      "label": "Goal",
+      "category": "Other",
+      "tabler": "flag",
+      "asset": "TaskIcon-flag",
+      "keywords": "flag",
+      "sha256": "91c224b828fd0716ef8617633a714ef6764a16618fe222becbcf0a4b83b35b9e"
+    },
+    {
+      "id": "battery",
+      "label": "Charge Devices",
+      "category": "Other",
+      "tabler": "battery",
+      "asset": "TaskIcon-battery",
+      "keywords": "battery",
+      "sha256": "ffd63fc2622cefb95807e8b3fe939accd38b4ea5c1ac3473e27d20e492255f90"
+    },
+    {
+      "id": "bolt",
+      "label": "Quick Job",
+      "category": "Other",
+      "tabler": "bolt",
+      "asset": "TaskIcon-bolt",
+      "keywords": "bolt",
+      "sha256": "5321162cf117d3a83aec6c8f67a3bb0398068edb487b524d280b8fb47d6b98ce"
+    }
+  ]
+}

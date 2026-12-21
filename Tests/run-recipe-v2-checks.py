@@ -140,6 +140,6 @@ print('PASS: V2-only writer, retained copy/import APIs, explicit contribution ac
 
 auth=(root/'Homey/Features/Authentication/Services/AuthenticationService.swift').read_text()
 homes=(root/'Homey/Features/HomeOnboarding/Services/HomeService.swift').read_text()
-assert 'didSet { if oldValue != selectedHomeID { recipeSaveGeneration = UUID() } }' in homes
+assert 'if oldValue != selectedHomeID { recipeSaveGeneration = UUID(); assignmentMembers = []; assignmentHomeID = nil; assignmentRequest = UUID() }' in homes
 assert 'recipeSaveGeneration = UUID()' in auth.split('private func clearSession(')[1].split('private func isVerified')[0]
-assert 'if !alreadyReady {\n            recipeSaveGeneration = UUID()' in auth
+assert 'if !alreadyReady || kind != .personal {\n            recipeSaveGeneration = UUID()' in auth

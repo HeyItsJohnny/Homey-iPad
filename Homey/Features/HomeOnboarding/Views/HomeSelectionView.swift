@@ -265,7 +265,7 @@ private struct ChangeHomeCard: View {
     let action: () -> Void
 
     private var memberText: String {
-        "\(home.memberCount) \(home.memberCount == 1 ? "Member" : "Members")"
+        "\(home.memberCount) \(home.memberCount == 1 ? "Family Member" : "Family Members")"
     }
 
     private var timezoneText: String? {

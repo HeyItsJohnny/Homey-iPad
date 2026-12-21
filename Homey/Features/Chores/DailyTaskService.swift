@@ -8,13 +8,17 @@ struct DailyTaskService {
     func fetchTasks(homeID: UUID, date: String) async throws -> [DailyTaskRow] {
         do {
             return try await client.rpc(
-                "get_daily_tasks",
+                TaskIconActivation.hostedContractsVerified ? "get_daily_tasks_with_icons" : "get_daily_tasks",
                 params: GetDailyTasksParameters(homeID: homeID, date: date)
             ).execute().value
         } catch {
             if isCancellation(error) { throw CancellationError() }
             throw DailyTaskError.loadFailed
         }
+    }
+
+    func save(_ parameters: DailyTaskSaveParameters, iconKey: String?) async throws -> UUID {
+        try await TaskIconPersistence.save(route: .daily, parameters: parameters, key: iconKey)
     }
 
     func complete(homeID: UUID, taskID: UUID, userID: UUID, date: String) async throws {
@@ -32,10 +36,6 @@ struct DailyTaskService {
     func undo(homeID: UUID, taskID: UUID, completionID: UUID, selectedDate: String) async throws {
         #if DEBUG
         print("[Homey] TASK UNCHECK REQUEST")
-        print("home_id: \(homeID.uuidString)")
-        print("task_id: \(taskID.uuidString)")
-        print("completion_id: \(completionID.uuidString)")
-        print("selected_date: \(selectedDate)")
         #endif
 
         do {
@@ -47,13 +47,6 @@ struct DailyTaskService {
             if isCancellation(error) { throw CancellationError() }
             #if DEBUG
             print("[Homey] TASK UNCHECK ERROR")
-            if let postgrestError = error as? PostgrestError {
-                print("code: \(postgrestError.code ?? "nil")")
-                print("message: \(postgrestError.message)")
-                print("detail: \(postgrestError.detail ?? "nil")")
-                print("hint: \(postgrestError.hint ?? "nil")")
-            }
-            print("raw error: \(String(reflecting: error))")
             #endif
             throw DailyTaskError.updateFailed
         }

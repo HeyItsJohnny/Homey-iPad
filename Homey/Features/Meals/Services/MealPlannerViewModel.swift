@@ -507,22 +507,6 @@ final class MealPlannerViewModel: ObservableObject {
 
             #if DEBUG
             print("========== AUTO PLAN GENERATION ==========")
-            print("selected_home_id: \(activeHomeId.uuidString)")
-            print("displayed_week_start: \(range.start)")
-            print("displayed_week_end: \(range.end)")
-            print("today_home_local_date: \(calendar.startOfDay(for: Date()))")
-            print("selected_dates: \(configuration.selectedDates.count)")
-            print("selected_meal_types: \(configuration.selectedMealTypes.map(\.rawValue).sorted())")
-            print("past_slots_skipped: \(autoPlanPastSlotCount(for: configuration))")
-            print("eligible_slots: \(autoPlanEligibleSlotCount(for: configuration))")
-            print("member_count: \(autoMembers.count)")
-            print("household_favorite_row_count: \(loadedFavorites.count)")
-            print("existing_filled_slot_count: \(autoPlanExistingSlotCount(for: configuration))")
-            print("eligible_recipe_count: \(eligibleMeals.count)")
-            for day in weekDays() where configuration.selectedDates.contains(where: { calendar.isDate($0, inSameDayAs: day) }) {
-                print("selected_day: \(calendar.startOfDay(for: day)) eligible: \(!isPastAutoPlanDate(day))")
-            }
-            print("engine_started")
             #endif
 
             let engine = AutoPlanEngine(calendar: calendar, seed: range.start.hashValue, quickMeals: quickMeals)
@@ -555,8 +539,6 @@ final class MealPlannerViewModel: ObservableObject {
             errorMessage = error.localizedDescription
             #if DEBUG
             print("AutoPlan Generate failed")
-            print(error.localizedDescription)
-            print(String(reflecting: error))
             #endif
         }
     }
@@ -649,7 +631,7 @@ final class MealPlannerViewModel: ObservableObject {
             guard !isPastAutoPlanDate(slot.date) else {
                 skippedCount += 1
                 #if DEBUG
-                print("Auto Plan skipped past slot during apply: \(slot.id.description)")
+                print("[Homey] MealPlannerViewModel: diagnostic context omitted.")
                 #endif
                 continue
             }
@@ -671,15 +653,12 @@ final class MealPlannerViewModel: ObservableObject {
                 replacePlannedMeal(plannedMeal)
                 plannedCount += 1
                 #if DEBUG
-                print("Auto Plan created calendar event: \(plannedMeal.calendarEventId.uuidString)")
+                print("[Homey] MealPlannerViewModel: diagnostic context omitted.")
                 #endif
             } catch {
                 failedCount += 1
                 #if DEBUG
                 print("Auto Plan apply failed")
-                print("slot: \(slot.id.description)")
-                print("meal_id: \(meal.id.uuidString)")
-                print(String(reflecting: error))
                 #endif
             }
         }

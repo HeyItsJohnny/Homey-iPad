@@ -1,5 +1,11 @@
 import Foundation
 
+/// Installed generate_home_chore_occurrences returns object rows, unlike the single-template RPC.
+nonisolated struct GeneratedHomeChoreOccurrenceRow: Decodable, Sendable {
+    let templateID, occurrenceID: UUID
+    enum CodingKeys: String, CodingKey { case templateID = "template_id", occurrenceID = "occurrence_id" }
+}
+
 protocol ChoreDateOnlyDecoding {}
 
 struct ClearHomeChoresResult: Codable, Hashable, Sendable {
@@ -38,6 +44,11 @@ struct ClearHomeChoresResult: Codable, Hashable, Sendable {
         case rewardsDeleted = "rewards_deleted"
         case calendarEventsDeleted = "calendar_events_deleted"
     }
+}
+
+struct ChoreHistoryPage: Sendable {
+    let activities: [ChoreHistoryActivity]
+    let scannedCount: Int
 }
 
 struct ChoreHistoryActivity: Codable, Identifiable, Hashable, Sendable {
@@ -332,6 +343,11 @@ struct ChoreRewardRedemption: Codable, Identifiable, Hashable, Sendable {
 }
 
 struct ChoreTemplate: Codable, Identifiable, Hashable, Sendable {
+    var iconKey: String? = nil
+    var isArchived: Bool?
+    var isArchivedRecord: Bool { isArchived == true || archivedAt != nil }
+    var itemType: ChoreItemType?
+    var isHouseChore: Bool { itemType == .chore }
     let id: UUID
     let homeId: UUID
     let title: String
@@ -357,6 +373,9 @@ struct ChoreTemplate: Codable, Identifiable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
+        case iconKey = "icon_key"
+        case itemType = "item_type"
+        case isArchived = "is_archived"
         case id
         case homeId = "home_id"
         case title
@@ -445,7 +464,9 @@ struct ChoreRecurrenceRule: Codable, Identifiable, Hashable, Sendable {
         templateId = try container.decode(UUID.self, forKey: .templateId)
         frequency = try container.decode(ChoreFrequency.self, forKey: .frequency)
         intervalValue = try container.decode(Int.self, forKey: .intervalValue)
-        startDate = try container.decodeDateOnly(forKey: .startDate)
+        timezone = try container.decode(String.self, forKey: .timezone)
+        guard let start = ChoreDateOnlyFormatter.date(from: try container.decode(String.self, forKey: .startDate), timezone: timezone) else { throw ChoreRepositoryError.invalidDateRange }
+        startDate = start
         dueTime = try container.decodeIfPresent(ChoreLocalTime.self, forKey: .dueTime)
         durationMinutes = try container.decode(Int.self, forKey: .durationMinutes)
         isAllDay = try container.decode(Bool.self, forKey: .isAllDay)
@@ -453,15 +474,18 @@ struct ChoreRecurrenceRule: Codable, Identifiable, Hashable, Sendable {
         dayOfMonth = try container.decodeIfPresent(Int.self, forKey: .dayOfMonth)
         monthOfYear = try container.decodeIfPresent(Int.self, forKey: .monthOfYear)
         endType = try container.decode(ChoreRecurrenceEndType.self, forKey: .endType)
-        endsOn = try container.decodeDateOnlyIfPresent(forKey: .endsOn)
+        if let text = try container.decodeIfPresent(String.self, forKey: .endsOn) {
+            guard let end = ChoreDateOnlyFormatter.date(from: text, timezone: timezone) else { throw ChoreRepositoryError.invalidDateRange }
+            endsOn = end
+        } else { endsOn = nil }
         occurrenceCount = try container.decodeIfPresent(Int.self, forKey: .occurrenceCount)
-        timezone = try container.decode(String.self, forKey: .timezone)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 }
 
 struct ChoreOccurrence: Codable, Identifiable, Hashable, Sendable {
+    var iconKey: String? = nil
     let id: UUID
     let homeId: UUID
     let templateId: UUID
@@ -514,6 +538,8 @@ struct ChoreOccurrence: Codable, Identifiable, Hashable, Sendable {
     var timezone: String { TimeZone.autoupdatingCurrent.identifier }
 
     enum CodingKeys: String, CodingKey {
+        case iconKey = "icon_key"
+        case templateIcon = "chore_templates"
         case id
         case homeId = "home_id"
         case templateId = "template_id"
@@ -546,8 +572,45 @@ struct ChoreOccurrence: Codable, Identifiable, Hashable, Sendable {
         case cancelledAt = "cancelled_at"
     }
 
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(iconKey, forKey: .iconKey)
+        try c.encode(id, forKey: .id)
+        try c.encode(homeId, forKey: .homeId)
+        try c.encode(templateId, forKey: .templateId)
+        try c.encode(scheduledKey, forKey: .scheduledKey)
+        try c.encode(titleSnapshot, forKey: .titleSnapshot)
+        try c.encode(descriptionSnapshot, forKey: .descriptionSnapshot)
+        try c.encode(instructionsSnapshot, forKey: .instructionsSnapshot)
+        try c.encode(categoryIdSnapshot, forKey: .categoryIdSnapshot)
+        try c.encode(roomIdSnapshot, forKey: .roomIdSnapshot)
+        try c.encode(assignmentMode, forKey: .assignmentMode)
+        try c.encode(completionMode, forKey: .completionMode)
+        try c.encode(pointsValueSnapshot, forKey: .pointsValueSnapshot)
+        try c.encode(requiresApprovalSnapshot, forKey: .requiresApprovalSnapshot)
+        try c.encode(requiresPhotoSnapshot, forKey: .requiresPhotoSnapshot)
+        try c.encode(contributesToRoomCleaningSnapshot, forKey: .contributesToRoomCleaningSnapshot)
+        try c.encode(dueAt, forKey: .dueAt)
+        try c.encode(endAt, forKey: .endAt)
+        try c.encode(dueLocalDate, forKey: .dueLocalDate)
+        try c.encode(isAllDay, forKey: .isAllDay)
+        try c.encode(status, forKey: .status)
+        try c.encode(claimedBy, forKey: .claimedBy)
+        try c.encode(claimedAt, forKey: .claimedAt)
+        try c.encode(calendarEventId, forKey: .calendarEventId)
+        try c.encode(createdBy, forKey: .createdBy)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(updatedAt, forKey: .updatedAt)
+        try c.encode(completedAt, forKey: .completedAt)
+        try c.encode(approvedAt, forKey: .approvedAt)
+        try c.encode(skippedAt, forKey: .skippedAt)
+        try c.encode(cancelledAt, forKey: .cancelledAt)
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        struct TemplateIcon: Decodable { let icon_key: String? }
+        iconKey = try container.decodeIfPresent(String.self, forKey: .iconKey) ?? container.decodeIfPresent(TemplateIcon.self, forKey: .templateIcon)?.icon_key
         id = try container.decode(UUID.self, forKey: .id)
         homeId = try container.decode(UUID.self, forKey: .homeId)
         templateId = try container.decode(UUID.self, forKey: .templateId)

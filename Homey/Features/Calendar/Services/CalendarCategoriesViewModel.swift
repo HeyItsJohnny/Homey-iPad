@@ -209,9 +209,6 @@ final class CalendarCategoriesViewModel: ObservableObject {
 
         #if DEBUG
         print("Calendar category shared state replaced")
-        print("updated_category_id: \(categoryId.uuidString)")
-        print("new_color_hex: \(colorHex)")
-        print("shared_category_state_replaced: true")
         #endif
     }
 }

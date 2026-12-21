@@ -76,6 +76,8 @@ struct ChoreEditorView: View {
             }
             .navigationTitle(mode.title)
             .navigationBarTitleDisplayMode(.inline)
+            .environment(\.timeZone, viewModel.calendarForEditing.timeZone)
+            .environment(\.calendar, viewModel.calendarForEditing)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -106,7 +108,7 @@ struct ChoreEditorView: View {
             await viewModel.configure(homeId: homeId, timezone: homeTimezone, mode: mode)
             await loadMembersIfNeeded()
         }
-        .onChange(of: homeService.membersForSelectedHome()) { _, members in
+        .onChange(of: homeService.assignmentMembersForSelectedHome()) { _, members in
             viewModel.updateMembers(members)
         }
         .confirmationDialog(
@@ -201,6 +203,7 @@ struct ChoreEditorView: View {
 
     private var detailsSection: some View {
         ChoreEditorSection(title: "Chore Details") {
+            TaskIconField(selection: $viewModel.iconKey).disabled(viewModel.iconSelectionLocked)
             editorTextField(
                 label: "Chore Name",
                 supportingText: "Required",
@@ -270,7 +273,7 @@ struct ChoreEditorView: View {
 
     private var memberSelector: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("Members", supportingText: "Choose one or more assignees.")
+            sectionLabel("Family Members", supportingText: "Choose one or more assignees.")
 
             if viewModel.members.isEmpty {
                 helperText("Members will appear here after they load.")
@@ -423,14 +426,13 @@ struct ChoreEditorView: View {
                         Button {
                             viewModel.toggleWeekday(weekday.value)
                         } label: {
-                            Text(weekday.shortTitle)
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(viewModel.weekdays.contains(weekday.value) ? .white : HomeyTheme.textPrimary)
-                                .frame(width: 42, height: 38)
-                                .background(viewModel.weekdays.contains(weekday.value) ? HomeyTheme.primary : HomeyTheme.backgroundPrimary, in: Capsule())
+                            HomeyWeekdayLabel(title: weekday.shortTitle,
+                                              isSelected: viewModel.weekdays.contains(weekday.value),
+                                              outline: Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(weekday.title), \(viewModel.weekdays.contains(weekday.value) ? "selected" : "not selected")")
+                        .accessibilityLabel(weekday.title)
+                        .accessibilityAddTraits(viewModel.weekdays.contains(weekday.value) ? .isSelected : [])
                     }
                 }
                 .padding(.vertical, 2)
@@ -533,7 +535,7 @@ struct ChoreEditorView: View {
 
     private var summarySection: some View {
         ChoreEditorSection(title: "Calendar Summary") {
-            Text(viewModel.calendarSummary)
+            Text(viewModel.calendarSummary + " Chores stay in Chores; Calendar mirroring is unavailable. Template changes leave existing scheduled work unchanged.")
                 .font(.subheadline)
                 .foregroundStyle(HomeyTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -580,7 +582,7 @@ struct ChoreEditorView: View {
                         .frame(maxWidth: horizontalSizeClass == .compact ? .infinity : 220)
                     }
                     .buttonStyle(ChoreDestructiveButtonStyle())
-                    .disabled(!canManageChores || viewModel.isSaving || viewModel.isDeleting || viewModel.isLoadingChore)
+                    .disabled(!HouseChoreCompatibility.futureScheduleEditsAvailable || !canManageChores || viewModel.isSaving || viewModel.isDeleting || viewModel.isLoadingChore)
                     .accessibilityLabel("Delete Chore")
                 }
             }
@@ -746,10 +748,10 @@ struct ChoreEditorView: View {
         }
 
         if !homeService.hasLoadedMembersForSelectedHome() {
-            await homeService.loadMembers(for: selectedHome.id, currentUser: currentUser)
+            await homeService.loadAssignmentMembers(for: selectedHome.id, currentUser: currentUser)
         }
 
-        viewModel.updateMembers(homeService.membersForSelectedHome())
+        viewModel.updateMembers(homeService.assignmentMembersForSelectedHome())
     }
 
     private func save() async {
@@ -815,6 +817,7 @@ final class ChoreEditorViewModel: ObservableObject {
     static let instructionsLimit = 1_000
 
     @Published var title = "" { didSet { updateSaveErrorForValidation() } }
+    @Published var iconKey: String?
     @Published var choreDescription = ""
     @Published var instructions = ""
     @Published var assignmentMode: ChoreAssignmentMode = .assigned {
@@ -839,8 +842,8 @@ final class ChoreEditorViewModel: ObservableObject {
     }
     @Published var intervalValue = 1
     @Published var weekdays: Set<Int> = []
-    @Published var dayOfMonth = Calendar.current.component(.day, from: Date())
-    @Published var monthOfYear = Calendar.current.component(.month, from: Date())
+    @Published var dayOfMonth = 1
+    @Published var monthOfYear = 1
     @Published var endType: ChoreRecurrenceEndType = .never
     @Published var endsOn = Date()
     @Published var occurrenceCount = 10
@@ -868,6 +871,15 @@ final class ChoreEditorViewModel: ObservableObject {
     private var isNormalizing = false
     private var isApplyingLoadedChore = false
     private var isEditingExistingChore = false
+    private var currentValidationMessage: String?
+    private var configureGeneration = UUID()
+    private var loadedDraft: ChoreTemplateDraft?
+    private var pendingIconDraft: ChoreTemplateDraft?
+    private var uncertainIconCreation = false
+    private var preservedPhotoRequirement = false
+    private var preservedCategoryID: UUID?
+    private var homeCalendar: Calendar { ChoreDateOnlyFormatter.calendar(timezone: timezone) }
+    var calendarForEditing: Calendar { homeCalendar }
 
     init(repository: ChoresRepository? = nil, calendarService: CalendarService? = nil) {
         self.repository = repository ?? ChoresRepository()
@@ -910,16 +922,16 @@ final class ChoreEditorViewModel: ObservableObject {
 
     var calendarSummary: String {
         let name = trimmedTitle.isEmpty ? "This chore" : trimmedTitle
-        let timeText = isAllDay ? "" : " at \(dueDateTime.formatted(date: .omitted, time: .shortened))"
+        let timeText = isAllDay ? "" : " at \(ChoreDateOnlyFormatter.display(dueDateTime, timezone: timezone, dateStyle: .none, timeStyle: .short))"
         let openText = assignmentMode == .open ? " This will appear as an open chore that any household member can claim." : ""
 
         switch recurrenceOption {
         case .oneTime:
-            let dateText = startDate.formatted(date: .complete, time: .omitted)
+            let dateText = ChoreDateOnlyFormatter.display(startDate, timezone: timezone, dateStyle: .full)
             if isAllDay {
-                return "\(name) will appear as an all-day chore on \(dateText).\(openText)"
+                return "\(name) is scheduled as an all-day chore on \(dateText).\(openText)"
             }
-            return "\(name) will appear on the Homey Calendar on \(dateText)\(timeText).\(openText)"
+            return "\(name) is scheduled in Chores on \(dateText)\(timeText).\(openText)"
         case .daily:
             return "\(name) will appear every \(intervalValue == 1 ? "day" : "\(intervalValue) days")\(timeText).\(openText)"
         case .weekly:
@@ -930,7 +942,7 @@ final class ChoreEditorViewModel: ObservableObject {
         case .everySixMonths:
             return "\(name) will appear every 6 months on day \(dayOfMonth)\(timeText).\(openText)"
         case .annually:
-            let month = Calendar.current.monthSymbols[monthOfYear - 1]
+            let month = homeCalendar.monthSymbols[monthOfYear - 1]
             return "\(name) will appear every year on \(month) \(dayOfMonth)\(timeText).\(openText)"
         }
     }
@@ -939,7 +951,15 @@ final class ChoreEditorViewModel: ObservableObject {
         title.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    var iconSelectionLocked: Bool { isSaving || (!isEditingExistingChore && savedTemplateId != nil) }
     private var validationMessage: String? {
+        guard TimeZone(identifier: timezone) != nil else { return "This Home needs a valid timezone." }
+        if isEditingExistingChore {
+            guard let original = loadedDraft else { return "This chore cannot be edited safely." }
+            if let draft = try? makeDraft(), draft.requiresFutureScheduleEdit(comparedTo: original) {
+                return ChoreRepositoryError.futureEditingUnavailable.localizedDescription
+            }
+        }
         if activeHomeId == nil {
             return "Choose a Home before creating a chore."
         }
@@ -948,11 +968,14 @@ final class ChoreEditorViewModel: ObservableObject {
             return "Enter a chore name."
         }
 
+        if isEditingExistingChore && assigneeIds.contains(where: { id in !members.contains(where: { $0.userId == id }) }) {
+            return "An existing assignee is no longer available. This assignment cannot be changed safely here."
+        }
         if assignmentMode == .assigned && assigneeIds.isEmpty {
             return "Choose at least one assignee or make this an open chore."
         }
 
-        if selectedRoomId == nil {
+        if selectedRoomId == nil && !isEditingExistingChore {
             return "Choose a Room."
         }
 
@@ -964,7 +987,7 @@ final class ChoreEditorViewModel: ObservableObject {
             return "Choose at least one weekday."
         }
 
-        if recurrenceOption.isRecurring && endType == .onDate && Calendar.current.startOfDay(for: endsOn) < Calendar.current.startOfDay(for: startDate) {
+        if recurrenceOption.isRecurring && endType == .onDate && homeCalendar.startOfDay(for: endsOn) < homeCalendar.startOfDay(for: startDate) {
             return "End date cannot be before the start date."
         }
 
@@ -980,15 +1003,28 @@ final class ChoreEditorViewModel: ObservableObject {
     }
 
     func configure(homeId: UUID?, timezone: String, mode: ChoreEditorView.Mode = .add) async {
+        let generation = UUID()
+        configureGeneration = generation
+        loadedDraft = nil
+        iconKey = nil; pendingIconDraft = nil; uncertainIconCreation = false
+        savedTemplateId = nil
+        preservedPhotoRequirement = false
+        preservedCategoryID = nil
+        isEditingExistingChore = mode.isEdit
         activeHomeId = homeId
-        self.timezone = TimeZone(identifier: timezone) == nil ? TimeZone.autoupdatingCurrent.identifier : timezone
-        endsOn = Calendar.current.date(byAdding: .month, value: 3, to: startDate) ?? startDate
+        self.timezone = timezone
+        guard TimeZone(identifier: timezone) != nil else {
+            saveErrorMessage = "This Home needs a valid timezone before chores can be edited."
+            return
+        }
+        endsOn = homeCalendar.date(byAdding: .month, value: 3, to: startDate) ?? startDate
         updateDateDefaults()
 
         if let homeId {
-            await loadRooms(homeId: homeId, defaultLegacyRoomToOther: mode.isEdit)
+            await loadRooms(homeId: homeId, defaultLegacyRoomToOther: false)
         }
 
+        guard !Task.isCancelled, configureGeneration == generation else { return }
         if case .edit(let templateId) = mode {
             isEditingExistingChore = true
             await loadExistingChore(templateId: templateId)
@@ -1002,12 +1038,14 @@ final class ChoreEditorViewModel: ObservableObject {
     func loadRooms(homeId: UUID, defaultLegacyRoomToOther: Bool) async {
         do {
             let loadedRooms = try await repository.fetchRoomsEnsuringOther(homeId: homeId)
+            guard !Task.isCancelled, activeHomeId == homeId else { return }
             rooms = loadedRooms
             if defaultLegacyRoomToOther, selectedRoomId == nil {
                 selectedRoomId = otherRoomId(in: loadedRooms)
             }
             updateSaveErrorForValidation()
         } catch {
+            guard activeHomeId == homeId, !Task.isCancelled else { return }
             rooms = []
             saveErrorMessage = "Unable to load rooms."
         }
@@ -1019,6 +1057,7 @@ final class ChoreEditorViewModel: ObservableObject {
         deleteErrorMessage = nil
         defer { isLoadingChore = false }
 
+        let expectedHome = activeHomeId
         do {
             guard let chore = try await repository.fetchTemplate(id: templateId) else {
                 saveErrorMessage = "Unable to load this chore."
@@ -1027,17 +1066,24 @@ final class ChoreEditorViewModel: ObservableObject {
 
             let recurrenceRule = try await repository.fetchRecurrenceRule(templateId: templateId)
             let assignees = try await repository.fetchTemplateAssignees(templateId: templateId)
+            guard !Task.isCancelled, expectedHome == activeHomeId, chore.homeId == activeHomeId, let recurrenceRule else { throw ChoreRepositoryError.unsupportedEditing }
+            try HouseChoreCompatibility.requireSupportedEditor(chore, assignees: assignees.map(\.userId))
+            try HouseChoreCompatibility.requireSupportedRecurrence(recurrenceRule)
             apply(chore: chore, recurrenceRule: recurrenceRule, assignees: assignees)
+            loadedDraft = try makeDraft()
+            updateSaveErrorForValidation()
         } catch {
-            saveErrorMessage = "Unable to load this chore."
+            loadedDraft = nil
+            saveErrorMessage = error.localizedDescription
         }
     }
 
     func updateMembers(_ loadedMembers: [HomeMemberDisplay]) {
         members = HomeMemberDisplay.sorted(loadedMembers)
-        assigneeIds = assigneeIds.filter { userId in
-            members.contains { $0.userId == userId }
+        if !isEditingExistingChore {
+            assigneeIds = assigneeIds.filter { userId in members.contains { $0.userId == userId } }
         }
+        updateSaveErrorForValidation()
     }
 
     func toggleAssignee(_ userId: UUID) {
@@ -1067,6 +1113,23 @@ final class ChoreEditorViewModel: ObservableObject {
             return
         }
 
+        if TaskIconActivation.hostedContractsVerified, pendingIconDraft == nil,
+           let original = loadedDraft, let draft = try? makeDraft(), draft.isIconOnlyChange(from: original), let id = draft.id {
+            isSaving = true; didCompleteSave = false; saveErrorMessage = nil
+            defer { isSaving = false }
+            do {
+                try await TaskIconPersistence.set(homeID: draft.homeId, recordID: id, engine: .template, key: draft.iconKey)
+                guard activeHomeId == draft.homeId, !Task.isCancelled else { throw ChoreEditorSaveError.homeUnavailable }
+                NotificationCenter.default.post(name: .homeyChoresDidChange, object: nil)
+                didCompleteSave = true
+            } catch { saveErrorMessage = "Couldn't confirm the icon change. Refresh this chore before trying again." }
+            return
+        }
+
+        guard !uncertainIconCreation else {
+            saveErrorMessage = "Creation could not be confirmed. Close and refresh chores before creating another."
+            return
+        }
         guard validationMessage == nil else {
             updateSaveErrorForValidation()
             return
@@ -1080,9 +1143,11 @@ final class ChoreEditorViewModel: ObservableObject {
 
         do {
             let draft = try makeDraft()
+            var retryDraft = draft
+            if pendingIconDraft?.id == nil { retryDraft.id = nil }
+            if let pendingIconDraft, pendingIconDraft != retryDraft { throw TaskIconError.scope }
+            if pendingIconDraft == nil { pendingIconDraft = draft }
             let templateId: UUID
-            var replacementResult: ChoreOccurrenceReplacementResult?
-            var deletedCalendarEventCount = 0
             if isEditingExistingChore {
                 templateId = try await repository.saveTemplate(draft: draft)
                 savedTemplateId = templateId
@@ -1094,36 +1159,14 @@ final class ChoreEditorViewModel: ObservableObject {
                 savedTemplateId = templateId
             }
 
-            guard let activeHomeId else {
+            guard activeHomeId == draft.homeId, !Task.isCancelled else {
                 throw ChoreEditorSaveError.homeUnavailable
             }
 
-            let through = generationEndDate()
-            if isEditingExistingChore {
-                let effectiveFrom = futureReplacementEffectiveDate()
-                let replacement = try await repository.replaceFutureOccurrences(
-                    templateId: templateId,
-                    effectiveFrom: effectiveFrom,
-                    generateThrough: through,
-                    timezone: timezone
-                )
-                replacementResult = replacement
-                deletedCalendarEventCount = try await deleteCalendarEvents(replacement.calendarEventIds)
+            if !isEditingExistingChore {
+                _ = try await repository.generateOccurrences(templateId: templateId, through: generationEndDate(), timezone: timezone)
             }
-
-            let occurrences = try await repository.generateOccurrences(templateId: templateId, through: through, timezone: timezone)
-            let syncService = calendarSyncService ?? ChoreCalendarSyncService(choresRepository: repository)
-            calendarSyncService = syncService
-            let calendarEventsToCreate = occurrences.filter { $0.calendarEventId == nil }.count
-            _ = try await syncService.syncMissingCalendarEvents(homeId: activeHomeId, occurrences: occurrences)
-            if let replacementResult {
-                logFutureScheduleReplaced(
-                    oldFutureOccurrencesRemoved: replacementResult.removedOccurrenceIds.count,
-                    newFutureOccurrencesGenerated: occurrences.count,
-                    calendarEventsRemoved: deletedCalendarEventCount,
-                    calendarEventsCreated: calendarEventsToCreate
-                )
-            }
+            // No unsupported Calendar mirroring and no unreviewed future replacement.
 
             NotificationCenter.default.post(name: .homeyChoresDidChange, object: nil)
             NotificationCenter.default.post(
@@ -1138,14 +1181,22 @@ final class ChoreEditorViewModel: ObservableObject {
             saveErrorMessage = error.localizedDescription
         } catch {
             if savedTemplateId != nil {
-                saveErrorMessage = "The chore was saved, but Calendar synchronization failed. Try Save again to retry calendar linking without creating a duplicate chore."
+                saveErrorMessage = "The chore template was saved, but scheduling did not finish. Retry to reconcile the existing chore; do not create another."
             } else {
-                saveErrorMessage = "Unable to save this chore. Check the details and try again."
+                if !isEditingExistingChore && pendingIconDraft != nil {
+                    uncertainIconCreation = true
+                    saveErrorMessage = "Creation could not be confirmed. Close and refresh chores before creating another."
+                } else { saveErrorMessage = "Unable to save this chore. Check the details and try again." }
             }
         }
     }
 
     func deleteChore(currentRole: HomeMemberRole?) async {
+        guard HouseChoreCompatibility.futureScheduleEditsAvailable else {
+            deleteErrorMessage = ChoreRepositoryError.futureEditingUnavailable.localizedDescription
+            return
+        }
+
         guard !isDeleting, !isSaving else {
             return
         }
@@ -1199,22 +1250,22 @@ final class ChoreEditorViewModel: ObservableObject {
             throw ChoreEditorSaveError.homeUnavailable
         }
 
-        return try ChoreTemplateDraft(
+        var draft = ChoreTemplateDraft(
             id: savedTemplateId,
             homeId: activeHomeId,
             title: title,
             description: choreDescription,
             instructions: instructions,
-            categoryId: nil,
+            categoryId: preservedCategoryID,
             roomId: selectedRoomId,
             assignmentMode: assignmentMode,
             completionMode: derivedCompletionMode,
             pointsValue: pointsValue,
             requiresApproval: requiresApproval,
-            requiresPhoto: false,
+            requiresPhoto: preservedPhotoRequirement,
             frequency: recurrenceOption.frequency,
             intervalValue: recurrenceOption == .everySixMonths ? 6 : intervalValue,
-            startDate: Calendar.current.startOfDay(for: startDate),
+            startDate: homeCalendar.startOfDay(for: startDate),
             dueTime: isAllDay ? nil : dueTimeValue(),
             durationMinutes: durationMinutes,
             isAllDay: isAllDay,
@@ -1226,7 +1277,9 @@ final class ChoreEditorViewModel: ObservableObject {
             occurrenceCount: occurrenceCountValue,
             timezone: timezone,
             assigneeIds: Array(assigneeIds)
-        ).validated()
+        )
+        draft.iconKey = iconKey
+        return try draft.validated()
     }
 
     private var occurrenceCountValue: Int? {
@@ -1246,16 +1299,16 @@ final class ChoreEditorViewModel: ObservableObject {
     }
 
     private func dueTimeValue() -> ChoreLocalTime? {
-        let components = Calendar.current.dateComponents([.hour, .minute], from: dueDateTime)
+        let components = homeCalendar.dateComponents([.hour, .minute, .second], from: dueDateTime)
         guard let hour = components.hour, let minute = components.minute else {
             return nil
         }
-        return ChoreLocalTime(hour: hour, minute: minute)
+        return ChoreLocalTime(hour: hour, minute: minute, second: components.second ?? 0)
     }
 
     private func generationEndDate() -> Date {
         let basis = max(Date(), startDate)
-        return Calendar.current.date(byAdding: .day, value: ChoresRepository.defaultGenerationWindowDays, to: basis) ?? basis
+        return homeCalendar.date(byAdding: .day, value: ChoresRepository.defaultGenerationWindowDays, to: basis) ?? basis
     }
 
     private func futureReplacementEffectiveDate() -> Date {
@@ -1273,9 +1326,6 @@ final class ChoreEditorViewModel: ObservableObject {
             } catch {
                 #if DEBUG
                 print("========== CHORE CALENDAR DELETE FAILED ==========")
-                print("calendar_event_id: \(calendarEventId.uuidString)")
-                print(String(reflecting: error))
-                print("==================================================")
                 #endif
                 throw ChoreEditorSaveError.calendarCleanupFailed
             }
@@ -1286,10 +1336,6 @@ final class ChoreEditorViewModel: ObservableObject {
     private func logChoreRecurrenceSaved(choreId: UUID, draft: ChoreTemplateDraft) {
         #if DEBUG
         print("========== CHORE RECURRENCE SAVED ==========")
-        print("chore_id: \(choreId.uuidString)")
-        print("frequency: \(draft.frequency.rawValue)")
-        print("interval: \(draft.intervalValue)")
-        print("============================================")
         #endif
     }
 
@@ -1301,11 +1347,6 @@ final class ChoreEditorViewModel: ObservableObject {
     ) {
         #if DEBUG
         print("========== FUTURE CHORE SCHEDULE REPLACED ==========")
-        print("old_future_occurrences_removed: \(oldFutureOccurrencesRemoved)")
-        print("new_future_occurrences_generated: \(newFutureOccurrencesGenerated)")
-        print("calendar_events_removed: \(calendarEventsRemoved)")
-        print("calendar_events_created: \(calendarEventsCreated)")
-        print("====================================================")
         #endif
     }
 
@@ -1376,8 +1417,8 @@ final class ChoreEditorViewModel: ObservableObject {
             return
         }
 
-        dayOfMonth = Calendar.current.component(.day, from: startDate)
-        monthOfYear = Calendar.current.component(.month, from: startDate)
+        dayOfMonth = homeCalendar.component(.day, from: startDate)
+        monthOfYear = homeCalendar.component(.month, from: startDate)
         if endsOn < startDate {
             endsOn = startDate
         }
@@ -1389,9 +1430,11 @@ final class ChoreEditorViewModel: ObservableObject {
             return
         }
 
-        if let validationMessage {
-            saveErrorMessage = validationMessage
-        } else if saveErrorMessage == validationMessage {
+        let previous = currentValidationMessage
+        currentValidationMessage = validationMessage
+        if let currentValidationMessage {
+            saveErrorMessage = currentValidationMessage
+        } else if saveErrorMessage == previous {
             saveErrorMessage = nil
         }
     }
@@ -1410,6 +1453,7 @@ final class ChoreEditorViewModel: ObservableObject {
     }
 
     private func apply(chore: ChoreTemplate, recurrenceRule: ChoreRecurrenceRule?, assignees: [ChoreTemplateAssignee]) {
+        iconKey = chore.iconKey
         isApplyingLoadedChore = true
         savedTemplateId = chore.id
         title = chore.title
@@ -1420,7 +1464,10 @@ final class ChoreEditorViewModel: ObservableObject {
         assigneeIds = Set(assignees.map(\.userId))
         pointsValue = chore.pointsValue
         requiresApproval = chore.requiresApproval
-        selectedRoomId = chore.roomId ?? otherRoomId(in: rooms)
+        selectedRoomId = chore.roomId
+        preservedCategoryID = chore.categoryId
+        preservedPhotoRequirement = chore.requiresPhoto
+        if let recurrenceRule { timezone = recurrenceRule.timezone }
 
         if let recurrenceRule {
             startDate = recurrenceRule.startDate
@@ -1430,10 +1477,10 @@ final class ChoreEditorViewModel: ObservableObject {
             recurrenceOption = recurrenceOption(for: recurrenceRule)
             intervalValue = recurrenceRule.intervalValue
             weekdays = Set(recurrenceRule.weekdays)
-            dayOfMonth = recurrenceRule.dayOfMonth ?? Calendar.current.component(.day, from: recurrenceRule.startDate)
-            monthOfYear = recurrenceRule.monthOfYear ?? Calendar.current.component(.month, from: recurrenceRule.startDate)
+            dayOfMonth = recurrenceRule.dayOfMonth ?? homeCalendar.component(.day, from: recurrenceRule.startDate)
+            monthOfYear = recurrenceRule.monthOfYear ?? homeCalendar.component(.month, from: recurrenceRule.startDate)
             endType = recurrenceRule.frequency == .none ? .afterCount : recurrenceRule.endType
-            endsOn = recurrenceRule.endsOn ?? Calendar.current.date(byAdding: .month, value: 3, to: recurrenceRule.startDate) ?? recurrenceRule.startDate
+            endsOn = recurrenceRule.endsOn ?? homeCalendar.date(byAdding: .month, value: 3, to: recurrenceRule.startDate) ?? recurrenceRule.startDate
             occurrenceCount = recurrenceRule.occurrenceCount ?? (recurrenceRule.frequency == .none ? 1 : 10)
         }
 
@@ -1468,11 +1515,11 @@ final class ChoreEditorViewModel: ObservableObject {
             return date
         }
 
-        var components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        var components = homeCalendar.dateComponents([.year, .month, .day], from: date)
         components.hour = parts[0]
         components.minute = parts[1]
         components.second = parts.count > 2 ? parts[2] : 0
-        return Calendar.current.date(from: components) ?? date
+        return homeCalendar.date(from: components) ?? date
     }
 
     private func otherRoomId(in rooms: [ChoreRoom]) -> UUID? {

@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-17",
+  "removedPhase": "64E203AFD422456BA3FE8741 / Validate Official Release",
+  "remainingTargetPhases": [
+    "Sources",
+    "Frameworks",
+    "Resources"
+  ],
+  "removedFiles": [
+    "Scripts/validate-release-build.py",
+    "Scripts/validate-release-build.sh",
+    "Scripts/ReleaseValidationInputs.xcfilelist",
+    "Tests/check-official-release-contracts.py"
+  ],
+  "removedUnusedSetting": "HOMEY_LAST_UPLOADED_BUILD",
+  "savedOperatorIdentity": {
+    "MARKETING_VERSION": "3.0.0",
+    "CURRENT_PROJECT_VERSION": "1"
+  },
+  "scriptSandboxing": "YES preserved",
+  "preservedFileHashCount": 443,
+  "protectedFileChanges": [],
+  "offlineSuiteExitCodes": {
+    "family-member": 0,
+    "auth-bootstrap": 0,
+    "parent-pin-successor": 0,
+    "restricted-household-hub": 0,
+    "family-hub-qr": 0,
+    "restricted-parent-approval": 0,
+    "weekly-tasks": 0,
+    "phase4d-compatibility": 0
+  },
+  "iconSuiteExitCode": 0,
+  "iconAssertions": {
+    "productionONPerMode": 51,
+    "isolatedOFF": 47,
+    "assets": 81
+  },
+  "projectConsistency": "PASS",
+  "settingsOnlyEditability": "PASS; alternate 4.2.1/9.2 accepted without saved project edit",
+  "releaseBuild": {
+    "scheme": "Homey",
+    "configuration": "Release",
+    "destination": "generic/platform=iOS",
+    "signingRequested": false,
+    "exitCode": 65,
+    "result": "BUILD FAILED",
+    "error": "MealPlannerView.swift:1221:25 existing SwiftUI expression type-check timeout",
+    "removedValidatorInvocations": 0
+  },
+  "archiveSignExportUpload": "NOT PERFORMED",
+  "hostedOrIPhoneChanges": false
+}

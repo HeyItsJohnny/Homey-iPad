@@ -49,25 +49,7 @@ struct AutoPlanEngine: Sendable {
         var favoriteSuggestionCount = 0
 
         #if DEBUG
-        let selectedDayCount = weekDays.filter { day in
-            configuration.selectedDates.contains { calendar.isDate($0, inSameDayAs: day) }
-        }.count
-        let eligibleDayCount = weekDays.filter { day in
-            configuration.selectedDates.contains { calendar.isDate($0, inSameDayAs: day) }
-                && calendar.startOfDay(for: day) >= today
-        }.count
         print("========== AUTO PLAN SLOT FILTER ==========")
-        print("today_home_local_date: \(today)")
-        print("selected_week_start: \(weekRange.start)")
-        print("selected_week_end: \(weekRange.end)")
-        print("past_slots_skipped: \(max(0, selectedDayCount - eligibleDayCount) * configuration.selectedMealTypes.count)")
-        print("eligible_slots: \(slots.count)")
-        print("existing_slots: \(slots.filter(\.isFilled).count)")
-        print("missing_slots: \(missingSlotIndices.count)")
-        print("selected_recipe_pool_mode: \(configuration.recipePool.rawValue)")
-        print("missing_slot_count: \(missingSlotIndices.count)")
-        print("target_favorite_ratio: \(AutoPlanConfiguration.defaultFavoriteTargetRatio)")
-        print("target_favorite_count: \(targetFavoriteCount)")
         #endif
 
         for index in missingSlotIndices {
@@ -110,10 +92,7 @@ struct AutoPlanEngine: Sendable {
         }
 
         #if DEBUG
-        let generatedCount = slots.filter { $0.suggestion?.status == .suggested || $0.suggestion?.status == .manuallySelected }.count
-        print("future_slots_generated: \(generatedCount)")
-        print("favorite_suggestions_selected: \(favoriteSuggestionCount)")
-        print("final_favorite_suggestion_ratio: \(generatedCount == 0 ? 0 : Double(favoriteSuggestionCount) / Double(generatedCount))")
+        print("[Homey] AutoPlanEngine: diagnostic context omitted.")
         #endif
 
         return AutoPlanDraft(
@@ -273,13 +252,7 @@ struct AutoPlanEngine: Sendable {
         }
 
         #if DEBUG
-        let favoriteCandidateCount = candidates.filter { !$0.favoriteMemberIds.isEmpty }.count
-        let nonFavoriteCandidateCount = candidates.count - favoriteCandidateCount
-        print("Auto Plan candidate pool for \(slot.id.description)")
-        print("eligible_favorite_candidate_count: \(favoriteCandidateCount)")
-        print("eligible_non_favorite_candidate_count: \(nonFavoriteCandidateCount)")
-        print("favorite_suggestions_selected_so_far: \(favoriteSuggestionCount)")
-        print("favorite_suggestions_remaining: \(max(0, targetFavoriteCount - favoriteSuggestionCount))")
+        print("[Homey] AutoPlanEngine: diagnostic context omitted.")
         #endif
 
         guard let chosen = candidates.sorted(by: candidateSort).first else {
@@ -287,10 +260,7 @@ struct AutoPlanEngine: Sendable {
         }
 
         #if DEBUG
-        print("selected_candidate_favorite_status: \(!chosen.favoriteMemberIds.isEmpty)")
-        if let memberId = chosen.attributionMemberId {
-            print("attribution_member: \(memberId.uuidString)")
-        }
+        print("[Homey] AutoPlanEngine: diagnostic context omitted.")
         #endif
 
         return AutoPlanSuggestion(

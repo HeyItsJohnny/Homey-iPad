@@ -1,0 +1,15 @@
+{
+  "auth": {
+    "enabled": true,
+    "uri": "pg-functions://postgres/homey_hub_private/access_token_hook",
+    "otp_expiry": 3600
+  },
+  "provisioning_control": [
+    {
+      "enabled": true,
+      "expected_hook_body_md5": "c76f85ee03f826be653d12323f131361",
+      "hook_uri": "pg-functions://postgres/homey_hub_private/access_token_hook",
+      "hook_verified": true
+    }
+  ]
+}

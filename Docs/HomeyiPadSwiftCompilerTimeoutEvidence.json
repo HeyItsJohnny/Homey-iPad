@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-17",
+  "archiveFailure": {
+    "file": "Homey/Features/Meals/Views/MealPlannerView.swift",
+    "line": 1221,
+    "column": 25,
+    "view": "UpcomingMealsPreviewFilledRow",
+    "module": "Homey",
+    "target": "arm64-apple-ios27.0",
+    "sdk": "iPhoneOS27.3",
+    "swiftLanguageMode": "5",
+    "optimization": "-O",
+    "firstError": "compiler type-check timeout"
+  },
+  "fix": "extract identical title/time VStack into mealSummary(for: PlannedMeal) -> some View",
+  "changedRuntimeFiles": [
+    "Homey/Features/Meals/Views/MealPlannerView.swift"
+  ],
+  "offlineResults": {
+    "quickMealSuite": 0,
+    "quickMealContracts": 0,
+    "appleCalendarSuite": 0
+  },
+  "releaseBuild": {
+    "result": "BUILD SUCCEEDED",
+    "scheme": "Homey",
+    "configuration": "Release",
+    "destination": "generic/platform=iOS",
+    "bundleID": "JohnnyLaroco.HomeyiPad",
+    "version": "3.0.0",
+    "build": "1",
+    "unsigned": true,
+    "errors": 0,
+    "newWarningMessages": [
+      "Metadata extraction skipped, no AppIntents.framework dependency found"
+    ],
+    "newSwiftSourceWarnings": [],
+    "newWarningContext": "Only App Intents metadata-extraction notice at a stage not reached by prior failed compilation"
+  },
+  "releaseGateRestored": false,
+  "manualArchive": "NOT PERFORMED",
+  "hardwareUI": "NOT RUN"
+}

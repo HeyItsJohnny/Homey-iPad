@@ -7,6 +7,7 @@ struct LoginView: View {
 
     let onCreateAccount: () -> Void
     let onForgotPassword: () -> Void
+    var onFamilyHubSetup: (() -> Void)? = nil
 
     @StateObject private var passkeyAnchor = PasskeyWindowAnchor()
     @State private var email = ""
@@ -150,6 +151,15 @@ struct LoginView: View {
             }
             .buttonStyle(HomeyPrimaryButtonStyle())
             .disabled(authenticationService.isLoading)
+
+            if let onFamilyHubSetup {
+                Button(action: onFamilyHubSetup) {
+                    VStack(spacing: 4) {
+                        Text("Set Up as Family Hub")
+
+                    }
+                }.frame(minHeight: 44).disabled(authenticationService.isLoading)
+            }
 
             AuthenticationDividerWithText(text: "or")
 

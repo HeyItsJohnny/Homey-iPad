@@ -34,16 +34,16 @@ struct RewardCenterView: View {
                 homeId: homeService.selectedHomeID,
                 role: currentRole,
                 currentUserId: authenticationService.currentUser?.id,
-                members: homeService.membersForSelectedHome()
+                members: homeService.assignmentMembersForSelectedHome()
             )
         }
-        .onChange(of: homeService.membersForSelectedHome()) { _, _ in
+        .onChange(of: homeService.assignmentMembersForSelectedHome()) { _, _ in
             Task {
                 await viewModel.load(
                     homeId: homeService.selectedHomeID,
                     role: currentRole,
                     currentUserId: authenticationService.currentUser?.id,
-                    members: homeService.membersForSelectedHome()
+                    members: homeService.assignmentMembersForSelectedHome()
                 )
             }
         }
@@ -416,7 +416,7 @@ struct RewardCenterView: View {
             return
         }
 
-        await homeService.loadMembers(for: selectedHomeID, currentUser: currentUser)
+        await homeService.loadAssignmentMembers(for: selectedHomeID, currentUser: currentUser)
     }
 }
 
@@ -1635,12 +1635,19 @@ private final class RewardCenterViewModel: ObservableObject {
         }
     }
 
+    private var configureID = UUID()
     func load(homeId: UUID?, role: HomeMemberRole?, currentUserId: UUID?, members: [HomeMemberDisplay]) async {
         guard let homeId, let currentUserId else {
             reset()
             return
         }
 
+        if activeHomeId != homeId || activeCurrentUserId != currentUserId { reset() }
+        let request = UUID(); configureID = request
+        let participantID: UUID
+        do { participantID = try await FamilyMemberService().participantID(homeID: homeId, authUserID: currentUserId) }
+        catch { if configureID == request { reset() }; return }
+        guard configureID == request else { return }
         activeHomeId = homeId
         activeRole = role
         activeCurrentUserId = currentUserId
@@ -1655,7 +1662,7 @@ private final class RewardCenterViewModel: ObservableObject {
 
         do {
             rewards = try await repository.fetchRewards(homeId: homeId, currentRole: role)
-            pointBalance = try await repository.fetchPointBalance(homeId: homeId, userId: currentUserId, currentRole: role)
+            pointBalance = try await repository.fetchPointBalance(homeId: homeId, userId: participantID, currentRole: role)
             let currentUserPendingRedemptions = try await repository.fetchMyPendingRewardRedemptions(homeId: homeId)
             currentUserPendingRewardIds = Set(currentUserPendingRedemptions.map(\.rewardId))
 
@@ -1860,6 +1867,7 @@ private final class RewardCenterViewModel: ObservableObject {
     }
 
     private func reset() {
+        configureID = UUID()
         activeHomeId = nil
         activeRole = nil
         activeCurrentUserId = nil

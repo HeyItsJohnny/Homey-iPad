@@ -1,0 +1,81 @@
+{
+  "date": "2026-12-14",
+  "project": "czddjigvnliclcjyxqoc",
+  "scope": "Read-only installed routine and Edge Function metadata; no business rows or invocation",
+  "inventoryAndServiceRoutines": [
+    {
+      "schema": "public",
+      "name": "consume_household_device_operation",
+      "arguments": "requested_request_id uuid, requested_actor uuid, requested_session_id uuid",
+      "result": "void",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "658215023dcbf08a361c0f47bb60e683"
+    },
+    {
+      "schema": "public",
+      "name": "get_household_hub_inventory",
+      "arguments": "requested_home_id uuid",
+      "result": "TABLE(home_id uuid, device_user_id uuid, display_name text, status text, can_authorize boolean)",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "045667a35eb3256d2e320cb4dcb3707f"
+    },
+    {
+      "schema": "public",
+      "name": "reserve_household_device_operation",
+      "arguments": "requested_home_id uuid, requested_request_id uuid, requested_action text, requested_device_user_id uuid, requested_display_name text",
+      "result": "TABLE(request_id uuid, action text)",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "056cbe11996cc3d19e497b465471a7eb"
+    }
+  ],
+  "edgeFunctions": [
+    {
+      "name": "homey-google-calendar-oauth",
+      "status": "ACTIVE",
+      "version": 5,
+      "verify_jwt": false
+    },
+    {
+      "name": "homey-caption-extractor",
+      "status": "ACTIVE",
+      "version": 45,
+      "verify_jwt": true
+    },
+    {
+      "name": "homey-send-household-invitation",
+      "status": "ACTIVE",
+      "version": 11,
+      "verify_jwt": true
+    },
+    {
+      "name": "import-recipe-url",
+      "status": "ACTIVE",
+      "version": 51,
+      "verify_jwt": true
+    },
+    {
+      "name": "homey-google-calendar-worker",
+      "status": "ACTIVE",
+      "version": 10,
+      "verify_jwt": false
+    },
+    {
+      "name": "homey-instagram-recipe-import",
+      "status": "ACTIVE",
+      "version": 34,
+      "verify_jwt": true
+    },
+    {
+      "name": "homey-cookbook-extractor",
+      "status": "ACTIVE",
+      "version": 3,
+      "verify_jwt": true
+    },
+    {
+      "name": "homey-google-calendar",
+      "status": "ACTIVE",
+      "version": 10,
+      "verify_jwt": true
+    }
+  ]
+}

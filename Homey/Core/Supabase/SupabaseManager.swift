@@ -10,7 +10,8 @@ final class SupabaseManager {
         client = SupabaseClient(
             supabaseURL: AppConfiguration.supabaseURL,
             supabaseKey: AppConfiguration.supabasePublishableKey,
-            options: SupabaseClientOptions(auth: .init(flowType: .pkce))
+            options: SupabaseClientOptions(auth: .init(flowType: .pkce),
+                global: .init(session: FamilyHubQROneAttemptNetwork.sharedClientSession()))
         )
     }
 }

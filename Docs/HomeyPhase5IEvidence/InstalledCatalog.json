@@ -1,0 +1,1140 @@
+{
+  "project": "czddjigvnliclcjyxqoc",
+  "scope": "Fresh read-only pg_catalog metadata; no business records or operational RPC invocation",
+  "routines": [
+    {
+      "schema": "public",
+      "signature": "adjust_chore_points(uuid,uuid,integer,text,timestamp with time zone)",
+      "arguments": "requested_home_id uuid, requested_user_id uuid, requested_points integer, requested_description text, requested_transaction_at timestamp with time zone",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "b434bcb3c740857339c7f80fea08eb9d",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "authorize_household_hub(uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_device_user_id uuid",
+      "result": "TABLE(authorization_code text, expires_at timestamp with time zone)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "dc17791fcd0de256edcca7db8d57515e",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "public",
+      "signature": "bind_provisioned_household_device(uuid)",
+      "arguments": "requested_request_id uuid",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "f4f1d2d6718d14ef7f43e6f9463546c2",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "public",
+      "signature": "claim_family_member_login_connection(uuid,text)",
+      "arguments": "requested_challenge_id uuid, requested_secret text",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "fc5046c23b4b1b7af14fc66aed075d7c",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "claim_household_hub(text)",
+      "arguments": "requested_authorization_code text",
+      "result": "TABLE(capability_token text, expires_at timestamp with time zone, home_id uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "7ae0e8d8975a78a4f9ba51c5d293aca3",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "public",
+      "signature": "claim_open_chore(uuid)",
+      "arguments": "requested_occurrence_id uuid",
+      "result": "chore_occurrences",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "5fbc9e110b54b80398b9f36d80ebea69",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "complete_daily_task(uuid,uuid,uuid,date)",
+      "arguments": "requested_home_id uuid, requested_task_id uuid, requested_user_id uuid, requested_date date",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "bd908ec07f052de89262b9d7ffb22ce7",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "complete_household_hub_assignment(text,uuid,uuid)",
+      "arguments": "requested_capability text, requested_occurrence_id uuid, requested_assignee_user_id uuid",
+      "result": "TABLE(contract_version integer, occurrence_id uuid, assignee_user_id uuid, assignment_status text, approval_required boolean)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "53ffd4e91a547a522943cfd105a7fa83",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "consume_household_device_operation(uuid,uuid,uuid)",
+      "arguments": "requested_request_id uuid, requested_actor uuid, requested_session_id uuid",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "2d166513058c570232049d0dd8acfe43",
+      "transaction_id": "15737"
+    },
+    {
+      "schema": "public",
+      "signature": "create_family_member_login_connection(uuid,uuid,uuid,text,text)",
+      "arguments": "requested_home_id uuid, requested_member_id uuid, requested_challenge_id uuid, requested_secret text, requested_email text",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "d6af211193ee3ed9bb7813c1766637fa",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "family_member_is_self(uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_member_id uuid",
+      "result": "boolean",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "97852b58b2f03560d57acc909687ae71",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "finish_household_device_provisioning(uuid)",
+      "arguments": "requested_request_id uuid",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "3afc99f15dc5316eb0208b1e4358dacb",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "public",
+      "signature": "get_chore_history(uuid,uuid,integer,integer)",
+      "arguments": "requested_home_id uuid, requested_user_id uuid, requested_limit integer DEFAULT 10, requested_offset integer DEFAULT 0",
+      "result": "TABLE(activity_id text, activity_type text, home_id uuid, user_id uuid, title text, subtitle text, occurred_at timestamp with time zone, points_delta integer, occurrence_id uuid, submission_id uuid, approval_id uuid, reward_id uuid, redemption_id uuid, related_id uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "2a8d22651d70f2f2507d2dbaa5d3590d",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_daily_task_history(uuid,uuid,integer,integer)",
+      "arguments": "requested_home_id uuid, requested_user_id uuid, requested_limit integer DEFAULT 50, requested_offset integer DEFAULT 0",
+      "result": "TABLE(activity_id text, activity_type text, home_id uuid, user_id uuid, title text, subtitle text, occurred_at timestamp with time zone, points_delta integer, related_id uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "883fa9245c5ab33fb3fcc50807af3457",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_daily_tasks(uuid,date)",
+      "arguments": "requested_home_id uuid, requested_date date",
+      "result": "TABLE(task_id uuid, home_id uuid, task_name text, points integer, is_active boolean, assigned_user_ids uuid[], user_id uuid, user_display_name text, is_completed boolean, completion_id uuid, completed_at timestamp with time zone, completed_by uuid, points_snapshot integer)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "d206cfdbc88d1efbe9e78cf29c097ae9",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_family_chore_members(uuid)",
+      "arguments": "target_home_id uuid",
+      "result": "TABLE(membership_id uuid, home_id uuid, user_id uuid, role home_member_role, joined_at timestamp with time zone, display_order integer, first_name text, last_name text, display_name text, email text, avatar_url text, auth_user_id uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "9726ab1ceefef9038c27314418d48438",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_family_members(uuid)",
+      "arguments": "requested_home_id uuid",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "1d959ebd9146d169d346f26961b8d29b",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_home_members(uuid)",
+      "arguments": "target_home_id uuid",
+      "result": "TABLE(membership_id uuid, home_id uuid, user_id uuid, role home_member_role, joined_at timestamp with time zone, display_order integer, first_name text, last_name text, display_name text, email text, avatar_url text)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "b59aaf23bf08c954cb9cf9ae1bb49b55",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_household_device_signin_target(uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_device_user_id uuid",
+      "result": "TABLE(device_user_id uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "f56ffa85ef9c0446b4324fbbfd617450",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "public",
+      "signature": "get_household_hub_family_members(text)",
+      "arguments": "requested_capability text",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "fb9310f77aa5c3e4cacaad8eb557c9fe",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_household_hub_inventory(uuid)",
+      "arguments": "requested_home_id uuid",
+      "result": "TABLE(home_id uuid, device_user_id uuid, display_name text, status text, can_authorize boolean)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "e6bf9960d7edfc03571ba5fd70c92927",
+      "transaction_id": "15687"
+    },
+    {
+      "schema": "public",
+      "signature": "get_household_hub_parent_approvals(text,integer,timestamp with time zone,uuid)",
+      "arguments": "requested_session_token text, requested_page_size integer, requested_after_submitted_at timestamp with time zone, requested_after_submission_id uuid",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "27552107a587ee48fbf2882f7cdba56e",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_household_hub_week(text,date)",
+      "arguments": "requested_capability text, requested_week_start date",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "b8b955ca7f32f410d17df51167464926",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_my_chore_point_balance(uuid)",
+      "arguments": "requested_home_id uuid",
+      "result": "bigint",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "2564f50d5f5b04d228760a5e4c766828",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "get_reserved_household_device(uuid)",
+      "arguments": "requested_request_id uuid",
+      "result": "TABLE(device_user_id uuid, home_id uuid, birth_nonce uuid, display_name text, state text)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "5ed8531bc11221f13edf75f1cf147b60",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "homey_chore_private",
+      "signature": "homey_chore_private.authorize_completion(uuid,uuid,boolean)",
+      "arguments": "home_id uuid, target_user_id uuid, on_behalf boolean",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "11a0e1ddee19127f14eb73e0b7d03634",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_chore_private",
+      "signature": "homey_chore_private.check_integrity()",
+      "arguments": "",
+      "result": "trigger",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "b7ec5c37639a8cd692febf0c335082e9",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_chore_private",
+      "signature": "homey_chore_private.lock_balance(uuid,uuid)",
+      "arguments": "home_id uuid, user_id uuid",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "735ec56e399f0e0f18d310dedfa385f8",
+      "transaction_id": "15565"
+    },
+    {
+      "schema": "homey_chore_private",
+      "signature": "homey_chore_private.require_member(uuid,uuid)",
+      "arguments": "home_id uuid, user_id uuid",
+      "result": "home_member_role",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "813c8e6bb4545b08bbff1f3c24ec06df",
+      "transaction_id": "15565"
+    },
+    {
+      "schema": "homey_chore_private",
+      "signature": "homey_chore_private.require_photo(boolean,text)",
+      "arguments": "required boolean, photo_path text",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "0e2b9cfa350315c72e9c503c702f3d01",
+      "transaction_id": "15565"
+    },
+    {
+      "schema": "homey_device_provisioning_private",
+      "signature": "homey_device_provisioning_private.inherited_token_hook(jsonb)",
+      "arguments": "event jsonb",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "0c9c3e6d17e2a8d4389b79277d172836",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "homey_device_provisioning_private",
+      "signature": "homey_device_provisioning_private.protect_device_birth()",
+      "arguments": "",
+      "result": "trigger",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "1f5c4bb21016a77c5a14e2bae95f66b8",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "homey_device_provisioning_private",
+      "signature": "homey_device_provisioning_private.protect_device_email()",
+      "arguments": "",
+      "result": "trigger",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "e5617714bbf35e4ff00e7a13611e8ca7",
+      "transaction_id": "15737"
+    },
+    {
+      "schema": "homey_device_provisioning_private",
+      "signature": "homey_device_provisioning_private.protect_managed_identity_deletion()",
+      "arguments": "",
+      "result": "trigger",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "02ea607deefbfc8791024345a0e654f4",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "homey_device_provisioning_private",
+      "signature": "homey_device_provisioning_private.require_ready()",
+      "arguments": "",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "ac38930d6e6387c427e7539d7c7a602a",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "homey_device_provisioning_private",
+      "signature": "homey_device_provisioning_private.require_request_owner(homey_device_provisioning_private.requests)",
+      "arguments": "r homey_device_provisioning_private.requests",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "50c87c3c11e45ad58f2cc985f7df2854",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "homey_family_private",
+      "signature": "homey_family_private.actor_member(uuid)",
+      "arguments": "home uuid",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "4a3a7c5506cd1e8bbb6614fce5b9f098",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_family_private",
+      "signature": "homey_family_private.actor(uuid,boolean)",
+      "arguments": "home uuid, manage boolean DEFAULT false",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "c8f53e5a54ad5e6bb78222d8e509bcd6",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_family_private",
+      "signature": "homey_family_private.member_guard()",
+      "arguments": "",
+      "result": "trigger",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "13d3598733fcdae5de576219d33b3b64",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_family_private",
+      "signature": "homey_family_private.member_json(uuid,uuid)",
+      "arguments": "home uuid, member uuid",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "e4fc939ef7751842e6fb008f128a0e1c",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_family_private",
+      "signature": "homey_family_private.personal_user()",
+      "arguments": "",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "a685302aa75e8e562b91df8c40f7a46a",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_family_private",
+      "signature": "homey_family_private.require_participant(uuid,uuid)",
+      "arguments": "home uuid, member uuid",
+      "result": "home_member_role",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "7c62f6fa76fa76c15f3ca8200942baa1",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_family_private",
+      "signature": "homey_family_private.reward_recipient_guard()",
+      "arguments": "",
+      "result": "trigger",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "58ea534decf3a05a0d12c89d6677ed30",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "homey_hub_private",
+      "signature": "homey_hub_private.access_token_hook(jsonb)",
+      "arguments": "event jsonb",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,supabase_auth_admin=X/postgres}",
+      "source_md5": "d650cc8331b631af9a35e8a179aa77b1",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "homey_hub_private",
+      "signature": "homey_hub_private.live_auth_session()",
+      "arguments": "",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "d276ac528616db15ab08928976f5bd3f",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "homey_hub_private",
+      "signature": "homey_hub_private.protect_principal_membership()",
+      "arguments": "",
+      "result": "trigger",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "0c750e5d3da1be5f086e55f5972d152a",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "homey_hub_private",
+      "signature": "homey_hub_private.require_actor(uuid)",
+      "arguments": "home uuid",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "5a907a7f2af7c08e3a19783e44b98f23",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "homey_hub_private",
+      "signature": "homey_hub_private.require_capability(text)",
+      "arguments": "token text",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "85c613e28cb631c9c9480bb79c3a97b6",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "homey_hub_private",
+      "signature": "homey_hub_private.submit_authorized_assignment(uuid,uuid,text,text)",
+      "arguments": "requested_occurrence_id uuid, requested_assignee_user_id uuid, requested_completion_note text, requested_photo_path text",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "6a63b7be19cf75fa61ca4855dbf55336",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "lock_household_hub(text)",
+      "arguments": "requested_capability text",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "0f21270082be6d40c8db5ed461822d1b",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "public",
+      "signature": "redeem_chore_reward_as_admin(uuid,uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_reward_id uuid, requested_user_id uuid",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "0a7299f3b3881f605a062f43f8335c73",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "redeem_chore_reward(uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_reward_id uuid",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "5fb3abe05cb102749ce74f6f5e2f33b3",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "request_household_device_provisioning(uuid,uuid,text)",
+      "arguments": "requested_home_id uuid, requested_request_id uuid, requested_display_name text",
+      "result": "TABLE(request_id uuid, state text)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "a1506d02014e07827265701b57eca97a",
+      "transaction_id": "15710"
+    },
+    {
+      "schema": "public",
+      "signature": "reserve_household_device_operation(uuid,uuid,text,uuid,text)",
+      "arguments": "requested_home_id uuid, requested_request_id uuid, requested_action text, requested_device_user_id uuid, requested_display_name text",
+      "result": "TABLE(request_id uuid, action text)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "252047d253fc9cdc30fad06c20a4adfe",
+      "transaction_id": "15737"
+    },
+    {
+      "schema": "public",
+      "signature": "review_chore_submission_as(uuid,chore_approval_decision,text,integer,uuid)",
+      "arguments": "requested_submission_id uuid, requested_decision chore_approval_decision, requested_admin_note text, requested_points_awarded integer, requested_reviewer_user_id uuid",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "21caf5453599096adb18701a845285d5",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "revoke_family_member_login_connection(uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_challenge_id uuid",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "540df250360818c8b0d2f7b4590f685c",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "revoke_household_hub(uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_device_user_id uuid",
+      "result": "void",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "9b8532d2420e0f104db7def22bca57cc",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "public",
+      "signature": "rotate_household_hub_capability(text)",
+      "arguments": "requested_capability text",
+      "result": "TABLE(capability_token text, expires_at timestamp with time zone)",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,homey_household_hub=X/postgres}",
+      "source_md5": "0c59c915268892cf543585510c23e6a9",
+      "transaction_id": "15653"
+    },
+    {
+      "schema": "public",
+      "signature": "save_chore_template(uuid,uuid,text,text,text,uuid,uuid,chore_assignment_mode,chore_completion_mode,integer,boolean,boolean,chore_frequency,integer,date,time without time zone,integer,boolean,smallint[],smallint,smallint,chore_recurrence_end_type,date,integer,text,uuid[])",
+      "arguments": "requested_home_id uuid, requested_template_id uuid, requested_title text, requested_description text, requested_instructions text, requested_category_id uuid, requested_room_id uuid, requested_assignment_mode chore_assignment_mode, requested_completion_mode chore_completion_mode, requested_points_value integer, requested_requires_approval boolean, requested_requires_photo boolean, requested_frequency chore_frequency, requested_interval_value integer, requested_start_date date, requested_due_time time without time zone, requested_duration_minutes integer, requested_is_all_day boolean, requested_weekdays smallint[], requested_day_of_month smallint, requested_month_of_year smallint, requested_end_type chore_recurrence_end_type, requested_ends_on date, requested_occurrence_count integer, requested_timezone text, requested_assignee_ids uuid[]",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "3bf62a1160690e0cf73f286a4300f6ea",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "save_classified_chore_template(text,uuid,uuid,text,text,text,uuid,uuid,chore_assignment_mode,chore_completion_mode,integer,boolean,boolean,chore_frequency,integer,date,time without time zone,integer,boolean,smallint[],smallint,smallint,chore_recurrence_end_type,date,integer,text,uuid[])",
+      "arguments": "requested_item_type text, requested_home_id uuid, requested_template_id uuid, requested_title text, requested_description text, requested_instructions text, requested_category_id uuid, requested_room_id uuid, requested_assignment_mode chore_assignment_mode, requested_completion_mode chore_completion_mode, requested_points_value integer, requested_requires_approval boolean, requested_requires_photo boolean, requested_frequency chore_frequency, requested_interval_value integer, requested_start_date date, requested_due_time time without time zone, requested_duration_minutes integer, requested_is_all_day boolean, requested_weekdays smallint[], requested_day_of_month smallint, requested_month_of_year smallint, requested_end_type chore_recurrence_end_type, requested_ends_on date, requested_occurrence_count integer, requested_timezone text, requested_assignee_ids uuid[]",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "948632c99f30caac9763ccf70d88fca5",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "save_daily_task(uuid,uuid,text,integer,uuid[])",
+      "arguments": "requested_home_id uuid, requested_task_id uuid, requested_name text, requested_points integer, requested_assignee_ids uuid[]",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "f19ed45f6c675977ffc89900836dba16",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "save_family_member(uuid,uuid,uuid,bigint,text,text,text,text)",
+      "arguments": "requested_home_id uuid, requested_member_id uuid, requested_request_id uuid, requested_revision bigint, requested_first_name text, requested_last_name text, requested_display_name text, requested_avatar_base64 text",
+      "result": "jsonb",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "source_md5": "3a29842ae2f9990bb2afab2043247d53",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "skip_chore(uuid)",
+      "arguments": "requested_occurrence_id uuid",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "7a2b638b2056727b529922b4366a559c",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "start_chore(uuid)",
+      "arguments": "requested_occurrence_id uuid",
+      "result": "chore_occurrences",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "83da4d38d4ca25538db4d9611ab14c54",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "submit_chore(uuid,text,text)",
+      "arguments": "requested_occurrence_id uuid, requested_completion_note text, requested_photo_path text",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "15cdfa98ab187e6db2d5a9e4cd7edd03",
+      "transaction_id": "16040"
+    },
+    {
+      "schema": "public",
+      "signature": "undo_daily_task_completion(uuid,uuid)",
+      "arguments": "requested_home_id uuid, requested_completion_id uuid",
+      "result": "uuid",
+      "owner": "postgres",
+      "security_definer": true,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "9cc5fd7bdd93db580c14a1984b00c5d1",
+      "transaction_id": "16040"
+    }
+  ],
+  "structure": {
+    "family_schema": {
+      "acl": "{postgres=UC/postgres}",
+      "owner": "postgres",
+      "transaction_id": "16040",
+      "transaction_status": "committed"
+    },
+    "family_columns": [
+      {
+        "type": "uuid",
+        "column": "user_id",
+        "not_null": false
+      },
+      {
+        "type": "uuid",
+        "column": "family_member_id",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "column": "family_first_name",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "column": "family_last_name",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "column": "family_display_name",
+        "not_null": false
+      },
+      {
+        "type": "bytea",
+        "column": "family_avatar",
+        "not_null": false
+      },
+      {
+        "type": "bigint",
+        "column": "family_revision",
+        "not_null": true
+      }
+    ],
+    "beneficiary_fks": [
+      {
+        "name": "requests_member_id_fkey",
+        "table": "homey_family_private.requests",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "link_challenges_member_id_fkey",
+        "table": "homey_family_private.link_challenges",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "home_members_family_member_id_fkey",
+        "table": "home_members",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "chore_template_assignees_user_id_fkey",
+        "table": "chore_template_assignees",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "chore_occurrence_assignees_user_id_fkey",
+        "table": "chore_occurrence_assignees",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "chore_claims_claimed_by_fkey",
+        "table": "chore_claims",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "chore_occurrences_claimed_by_fkey",
+        "table": "chore_occurrences",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "chore_submissions_submitted_by_fkey",
+        "table": "chore_submissions",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "chore_point_transactions_user_id_fkey",
+        "table": "chore_point_transactions",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "chore_reward_redemptions_user_id_fkey",
+        "table": "chore_reward_redemptions",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "daily_task_assignees_user_id_fkey",
+        "table": "daily_task_assignees",
+        "target": "homey_family_private.identities",
+        "validated": true
+      },
+      {
+        "name": "daily_task_completions_user_id_fkey",
+        "table": "daily_task_completions",
+        "target": "homey_family_private.identities",
+        "validated": true
+      }
+    ],
+    "restricted_role": {
+      "login": false,
+      "super": false,
+      "inherit": false,
+      "bypassrls": false,
+      "createrole": false
+    },
+    "family_relations": [
+      {
+        "acl": "{postgres=arwdDxtm/postgres}",
+        "rls": true,
+        "kind": "r",
+        "name": "identities",
+        "owner": "postgres"
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres}",
+        "rls": true,
+        "kind": "r",
+        "name": "requests",
+        "owner": "postgres"
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres}",
+        "rls": true,
+        "kind": "r",
+        "name": "link_challenges",
+        "owner": "postgres"
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres}",
+        "rls": false,
+        "kind": "v",
+        "name": "members",
+        "owner": "postgres"
+      }
+    ],
+    "role_memberships": [
+      {
+        "role": "homey_household_hub",
+        "member": "postgres"
+      },
+      {
+        "role": "homey_household_hub",
+        "member": "authenticator"
+      }
+    ],
+    "security_triggers": [
+      {
+        "name": "homey_protect_hub_membership",
+        "table": "home_members",
+        "enabled": "O",
+        "function": "homey_hub_private.protect_principal_membership()"
+      },
+      {
+        "name": "homey_lock_device_auth_role",
+        "table": "auth.users",
+        "enabled": "O",
+        "function": "homey_device_provisioning_private.protect_device_birth()"
+      },
+      {
+        "name": "homey_require_device_birth",
+        "table": "homey_hub_private.principals",
+        "enabled": "O",
+        "function": "homey_device_provisioning_private.protect_device_birth()"
+      },
+      {
+        "name": "homey_protect_managed_device_delete",
+        "table": "auth.users",
+        "enabled": "O",
+        "function": "homey_device_provisioning_private.protect_managed_identity_deletion()"
+      },
+      {
+        "name": "homey_protect_managed_device_email",
+        "table": "auth.users",
+        "enabled": "O",
+        "function": "homey_device_provisioning_private.protect_device_email()"
+      },
+      {
+        "name": "homey_family_member_guard",
+        "table": "home_members",
+        "enabled": "O",
+        "function": "homey_family_private.member_guard()"
+      },
+      {
+        "name": "homey_family_reward_recipient_guard",
+        "table": "chore_reward_redemptions",
+        "enabled": "O",
+        "function": "homey_family_private.reward_recipient_guard()"
+      }
+    ]
+  }
+}
