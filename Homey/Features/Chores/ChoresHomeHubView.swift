@@ -30,6 +30,28 @@ private struct MemberChoreRow: Identifiable, Hashable {
     var id: String { "\(occurrence.id.uuidString):\(userID.uuidString)" }
     var status: ChoreOccurrenceStatus { assignee?.status.personalOccurrenceStatus ?? occurrence.status }
     var isCompleted: Bool { status == .completed }
+
+    private var namedRoom: String? {
+        let name = roomName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard occurrence.roomIdSnapshot != nil, !name.isEmpty,
+              name.localizedCaseInsensitiveCompare("Other") != .orderedSame,
+              name.localizedCaseInsensitiveCompare("No Room") != .orderedSame else { return nil }
+        return name
+    }
+
+    static func orderedBefore(_ lhs: Self, _ rhs: Self) -> Bool {
+        switch (lhs.namedRoom, rhs.namedRoom) {
+        case let (left?, right?):
+            let roomOrder = left.localizedCaseInsensitiveCompare(right)
+            if roomOrder != .orderedSame { return roomOrder == .orderedAscending }
+        case (_?, nil): return true
+        case (nil, _?): return false
+        case (nil, nil): break
+        }
+        let choreOrder = lhs.occurrence.titleSnapshot.localizedCaseInsensitiveCompare(rhs.occurrence.titleSnapshot)
+        if choreOrder != .orderedSame { return choreOrder == .orderedAscending }
+        return lhs.id < rhs.id
+    }
 }
 
 @MainActor
@@ -371,13 +393,7 @@ private final class ChoresHomeHubViewModel: ObservableObject {
         })
 
         return Dictionary(grouping: rows, by: \.userID).mapValues {
-            $0.sorted {
-                let roomOrder = $0.roomName.localizedCaseInsensitiveCompare($1.roomName)
-                if roomOrder != .orderedSame { return roomOrder == .orderedAscending }
-                let choreOrder = $0.occurrence.titleSnapshot.localizedCaseInsensitiveCompare($1.occurrence.titleSnapshot)
-                if choreOrder != .orderedSame { return choreOrder == .orderedAscending }
-                return $0.id < $1.id
-            }
+            $0.sorted(by: MemberChoreRow.orderedBefore)
         }
     }
 
